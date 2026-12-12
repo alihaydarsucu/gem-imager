@@ -61,6 +61,7 @@ protected:
 
 private:
     QString _bootloaderFiles[3];
+    QString _bootloaderError;
     QByteArray _expectedTiboot3Hash;
     QByteArray _expectedTisplHash;
     QByteArray _expectedUbootHash;

@@ -29,6 +29,7 @@
 #include "dependencies/drivelist/src/drivelist.hpp"
 #include "devicewrapper.h"
 #include "devicewrapperfatpartition.h"
+#include "bootpartition.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <winioctl.h>
@@ -1047,25 +1048,6 @@ static void discardBootloaderFiles(QString files[3])
     }
 }
 
-/* Read tiboot3.bin, tispl.bin and u-boot.img from the boot partition of an
-   uncompressed disk image. Throws when the file is not one. */
-static void readBootBinaries(const QString &imagePath, const QStringList &names, QByteArray contents[3])
-{
-    DeviceWrapperFile f;
-    f.setFileName(imagePath);
-    if (!f.open(QIODevice::ReadOnly))
-        throw std::runtime_error(f.errorString().toStdString());
-    DeviceWrapper dw(&f);
-    DeviceWrapperFatPartition *fat = dw.fatPartition(1);
-    for (int i = 0; i < 3; i++) {
-        if (!fat->fileExists(names[i]))
-            throw std::runtime_error((names[i] + " is not on the boot partition").toStdString());
-        contents[i] = fat->readFile(names[i]);
-        if (contents[i].isEmpty())
-            throw std::runtime_error((names[i] + " is empty").toStdString());
-    }
-}
-
 /*
  * Decompress the start of a compressed image, up to the end of its boot
  * partition, into headPath: enough to read the boot binaries from. That is
@@ -1133,16 +1115,15 @@ bool DfuThread::takeBootloaderFromImage()
         return false;
 
     const QStringList names = {"tiboot3.bin", "tispl.bin", "u-boot.img"};
-    QByteArray contents[3];
-    try {
-        readBootBinaries(url.toLocalFile(), names, contents);
-    } catch (std::exception &e) {
+    BootBinaries boot = readBootBinaries(url.toLocalFile());
+    if (boot.result == BootBinariesResult::Absent) {
         /* A compressed image: read them from its decompressed start instead */
+        const QString firstReason = boot.reason;
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
         QDir().mkpath(dir);
         QTemporaryFile tmp(dir + QDir::separator() + "dfu_head_XXXXXX");
         if (!tmp.open()) {
-            qDebug() << "No bootloader taken from the image:" << e.what()
+            qDebug() << "No bootloader taken from the image:" << firstReason
                      << "and no temporary file to decompress it into:" << tmp.errorString();
             return false;
         }
@@ -1151,18 +1132,25 @@ bool DfuThread::takeBootloaderFromImage()
         QElapsedTimer timer;
         timer.start();
         if (!extractImageHead(url.toLocalFile(), tmp.fileName())) {
-            qDebug() << "No bootloader taken from the image:" << e.what()
+            qDebug() << "No bootloader taken from the image:" << firstReason
                      << "and it is not a compressed disk image either";
             return false;
         }
-        try {
-            readBootBinaries(tmp.fileName(), names, contents);
-        } catch (std::exception &e2) {
-            qDebug() << "No bootloader taken from the compressed image:" << e2.what();
+        boot = readBootBinaries(tmp.fileName());
+        if (boot.result == BootBinariesResult::Absent) {
+            qDebug() << "No bootloader taken from the compressed image:" << boot.reason;
             return false;
         }
-        qDebug() << "Read the boot partition from the compressed image in" << timer.elapsed() << "ms";
+        if (boot.result == BootBinariesResult::Found)
+            qDebug() << "Read the boot partition from the compressed image in" << timer.elapsed() << "ms";
     }
+    if (boot.result == BootBinariesResult::Unreadable) {
+        /* Do not quietly switch to another bootloader than the image's own */
+        qDebug() << "The image's boot partition cannot be read:" << boot.reason;
+        _bootloaderError = boot.reason;
+        return false;
+    }
+    QByteArray *contents = boot.contents;
 
     if (!contents[2].contains("bootcmd_dfu")) {
         qDebug() << "The image's U-Boot has no DFU boot flow; using the server's bootloader";
@@ -1186,6 +1174,8 @@ bool DfuThread::takeBootloaderFromImage()
 
 bool DfuThread::fetchBootloaderFiles()
 {
+    _bootloaderError.clear();
+
     /*
      * For trying out a bootloader before it is published: take tiboot3.bin,
      * tispl.bin and u-boot.img from this directory instead of the server.
@@ -1221,6 +1211,10 @@ bool DfuThread::fetchBootloaderFiles()
 
     if (takeBootloaderFromImage())
         return true;
+    if (!_bootloaderError.isEmpty()) {
+        emit error(tr("The image's boot partition cannot be read (%1). It is not written with a different bootloader.").arg(_bootloaderError));
+        return false;
+    }
 
     QString listUrlStr = QString(BOOTIMG_URL).arg("t3-gem-o1").arg("list.json");
     

@@ -15,10 +15,13 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
     read((char *) &bpb, sizeof(bpb));
 
     if (bpb.fat16.Signature[0] != 0x55 || bpb.fat16.Signature[1] != 0xAA)
-        throw std::runtime_error("Partition does not have a FAT file system");
+        throw NoFatFileSystemError("Partition does not have a FAT file system");
 
     /* Determine FAT type as per p. 14 https://academy.cba.mit.edu/classes/networking_communications/SD/FAT.pdf */
     _bytesPerSector = bpb.fat16.BPB_BytsPerSec;
+    /* exFAT has zeros where the BPB keeps this; dividing by it below would crash */
+    if (!_bytesPerSector)
+        throw FatUnsupportedError("exFAT file system not supported");
     uint32_t totalSectors, dataSectors, countOfClusters;
     _fat16_rootDirSectors = ((bpb.fat16.BPB_RootEntCnt * 32) + (_bytesPerSector - 1)) / _bytesPerSector;
 
@@ -49,9 +52,9 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
         _type = FAT32;
 
     if (_type == EXFAT)
-        throw std::runtime_error("exFAT file system not supported");
+        throw FatUnsupportedError("exFAT file system not supported");
     if (_bytesPerSector % 4)
-        throw std::runtime_error("FAT file system: invalid bytes per sector");
+        throw FatUnsupportedError("FAT file system: invalid bytes per sector");
 
     _firstFatStartOffset = bpb.fat16.BPB_RsvdSecCnt * _bytesPerSector;
     for (int i = 0; i < bpb.fat16.BPB_NumFATs; i++)

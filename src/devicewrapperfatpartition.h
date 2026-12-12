@@ -10,6 +10,10 @@
 #include <QObject>
 #include <QDate>
 #include <QTime>
+#include <stdexcept>
+
+struct NoFatFileSystemError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct FatUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };
 
 enum fatType { FAT12, FAT16, FAT32, EXFAT };
 struct dir_entry;

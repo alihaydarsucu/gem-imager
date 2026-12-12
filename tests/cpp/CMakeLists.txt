@@ -28,3 +28,10 @@ gem_add_test(tst_fat tst_fat.cpp fatimage.cpp fatimage.h
     ../../src/devicewrapperblockcacheentry.cpp ../../src/devicewrapperblockcacheentry.h
     ../../src/devicewrapperpartition.cpp ../../src/devicewrapperpartition.h
     ../../src/devicewrapperfatpartition.cpp ../../src/devicewrapperfatpartition.h)
+
+gem_add_test(tst_bootpartition tst_bootpartition.cpp fatimage.cpp fatimage.h
+    ../../src/bootpartition.cpp ../../src/bootpartition.h
+    ../../src/devicewrapper.cpp ../../src/devicewrapper.h
+    ../../src/devicewrapperblockcacheentry.cpp ../../src/devicewrapperblockcacheentry.h
+    ../../src/devicewrapperpartition.cpp ../../src/devicewrapperpartition.h
+    ../../src/devicewrapperfatpartition.cpp ../../src/devicewrapperfatpartition.h)
