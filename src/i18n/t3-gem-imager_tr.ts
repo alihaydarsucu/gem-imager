@@ -841,6 +841,54 @@
     <message>
         <location filename="../dependencies/xz-5.6.2/src/xz/args.c" line="641"/>
         <source></source>
+        <comment>This is a translatable</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/file_io.c" line="264"/>
+        <source></source>
+        <comment>When compression or decompression finishes,</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/list.c" line="164"/>
+        <source></source>
+        <comment>Indicates that there is no integrity check.</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/list.c" line="170"/>
+        <source></source>
+        <comment>Indicates that integrity check name is not known,</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/list.c" line="736"/>
+        <source></source>
+        <comment>These are column headings. From Strms (Streams)</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/list.c" line="1186"/>
+        <source></source>
+        <comment>%s is an integer. Only the plural form of this</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/message.c" line="702"/>
+        <source></source>
+        <comment>This is the program name in the beginning</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/message.c" line="1062"/>
+        <source></source>
+        <comment>The word &quot;literal&quot; in &quot;literal context bits&quot;</comment>
+        <translation></translation>
+    </message>
+    <message>
+        <location filename="../dependencies/xz-5.6.2/src/xz/message.c" line="1133"/>
+        <source></source>
         <comment>This message indicates the bug reporting address</comment>
         <translation></translation>
     </message>
