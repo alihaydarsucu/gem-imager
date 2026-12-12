@@ -1295,6 +1295,11 @@
         <translation>İmaj denetleniyor...</translation>
     </message>
     <message>
+        <location filename="../main.qml" line="1560"/>
+        <source>The image&apos;s boot partition cannot be read (%1). It is not written with a different bootloader.</source>
+        <translation>İmajın boot bölümü okunamıyor (%1). Farklı bir önyükleyici ile yazılmayacak.</translation>
+    </message>
+    <message>
         <location filename="../main.qml" line="1557"/>
         <source>This image cannot be customized: %1&lt;br&gt;&lt;br&gt;Do you want to write it without customization?</source>
         <translation>Bu imaj özelleştirilemiyor: %1&lt;br&gt;&lt;br&gt;İmajı özelleştirme olmadan yazmak istiyor musunuz?</translation>

@@ -1553,6 +1553,12 @@ ApplicationWindow {
             if (support === 1) {
                 // Not a Gemstone image: its options would not be written
                 notgemstonepopup.openPopup()
+            } else if (support === 2 && isDfuMode) {
+                // DFU starts the board with the bootloader on this same
+                // partition, so writing without customization stops too
+                msgpopup.title = qsTr("Error")
+                msgpopup.text = qsTr("The image's boot partition cannot be read (%1). It is not written with a different bootloader.").arg(reason)
+                msgpopup.openPopup()
             } else if (support === 2) {
                 unreadablepopup.text = qsTr("This image cannot be customized: %1<br><br>Do you want to write it without customization?").arg(reason)
                 unreadablepopup.openPopup()

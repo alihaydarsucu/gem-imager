@@ -1063,9 +1063,18 @@ bool DfuThread::takeBootloaderFromImage()
 
         QElapsedTimer timer;
         timer.start();
-        if (!extractImageHead(url.toLocalFile(), tmp.fileName(), [this] { return _cancelled; })) {
-            qDebug() << "No bootloader taken from the image:" << firstReason
-                     << "and it is not a compressed disk image either";
+        QString failure;
+        if (!extractImageHead(url.toLocalFile(), tmp.fileName(), [this] { return _cancelled; }, &failure)) {
+            if (failure.isEmpty() || _cancelled) {
+                qDebug() << "No bootloader taken from the image:" << firstReason
+                         << "and it is not a compressed disk image either";
+                return false;
+            }
+            /* A compressed disk image whose start could not be decompressed:
+               do not quietly switch to another bootloader than its own */
+            qDebug() << "The compressed image's boot partition cannot be read:" << failure;
+            _bootloaderUnreadable = true;
+            _bootloaderError = failure;
             return false;
         }
         boot = readBootBinaries(tmp.fileName());
