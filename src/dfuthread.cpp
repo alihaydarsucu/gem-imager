@@ -8,8 +8,6 @@
 #include "dfudriver.h"
 #include "config.h"
 #include "downloadextractthread.h"
-#include <archive.h>
-#include <archive_entry.h>
 #include <QFile>
 #include <QDebug>
 #include <QThread>
@@ -28,6 +26,7 @@
 #include <cstring>
 #include "dependencies/drivelist/src/drivelist.hpp"
 #include "bootpartition.h"
+#include "imagehead.h"
 #include "ubootenv.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -116,37 +115,6 @@ static qint64 paddedTo512(qint64 n)
     return (n + 511) & ~511LL;
 }
 
-/*
- * Where the first partition ends, from the partition table at the start of the
- * image, or -1 if there is no table to read. Customization only ever touches
- * partition 1 (DeviceWrapper::fatPartition(1)), so everything it can change
- * lies before this offset.
- */
-static qint64 firstPartitionEnd(const char *buf, qint64 len)
-{
-    auto u32 = [buf](qint64 off) { quint32 v; memcpy(&v, buf + off, 4); return (qint64)v; };
-    auto u64 = [buf](qint64 off) { quint64 v; memcpy(&v, buf + off, 8); return (qint64)v; };
-
-    if (len >= 1024 && !memcmp(buf + 512, "EFI PART", 8)) {
-        const qint64 entries = u64(512 + 72) * 512;
-        if (entries < 1024 || entries + 128 > len)
-            return -1;
-        const qint64 lastLba = u64(entries + 40);
-        return lastLba > 0 ? (lastLba + 1) * 512 : -1;
-    }
-
-    if (len >= 512 && (quint8)buf[510] == 0x55 && (quint8)buf[511] == 0xAA) {
-        const qint64 start = u32(446 + 8), count = u32(446 + 12);
-        return start && count ? (start + count) * 512 : -1;
-    }
-    return -1;
-}
-
-/* Nothing larger than this is held back for customization. The Gemstone boot
-   partition ends at 129 MiB; a layout far beyond that is not one this was
-   written for, and asking for gigabytes of temp space is what streaming avoids. */
-static const qint64 maxHeadSize = 512 * 1024 * 1024LL;
-
 void DfuThread::failStream(const QString &msg)
 {
     _streamFailed = true;
@@ -171,10 +139,10 @@ qint64 DfuThread::bufferHead(const char *buf, qint64 len)
            DeviceWrapper reads whole 4 KiB blocks and can reach one past the
            last byte it was asked for. */
         _headEnd = qMin(((partEnd + 4095) & ~4095LL) + 4096, paddedTo512(_streamImageSize));
-        if (_headEnd > maxHeadSize) {
+        if (_headEnd > kMaxHeadSize) {
             failStream(tr("Cannot customize this image: its first partition ends at %1 MB, "
                           "beyond the %2 MB that can be held back for customization.")
-                       .arg(partEnd / (1024 * 1024)).arg(maxHeadSize / (1024 * 1024)));
+                       .arg(partEnd / (1024 * 1024)).arg(kMaxHeadSize / (1024 * 1024)));
             return -1;
         }
         qDebug() << "Holding back the first" << _headEnd << "bytes of the image for customization";
@@ -1071,66 +1039,6 @@ static void discardBootloaderFiles(QString files[3])
     }
 }
 
-/*
- * Decompress the start of a compressed image, up to the end of its boot
- * partition, into headPath: enough to read the boot binaries from. That is
- * 129 MiB of a Gemstone image, a few seconds' work, where the whole image
- * would be gigabytes. Returns false if it is not a compressed disk image.
- */
-bool DfuThread::extractImageHead(const QString &imagePath, const QString &headPath)
-{
-    struct archive *a = archive_read_new();
-    struct archive_entry *entry;
-    /* the formats DownloadExtractThread writes images from */
-    archive_read_support_filter_all(a);
-    archive_read_support_format_zip(a);
-    archive_read_support_format_7zip(a);
-    archive_read_support_format_raw(a);
-
-    QFile out(headPath);
-    bool ok = false;
-#ifdef Q_OS_WIN
-    /* The 8-bit API takes the ANSI code page, which cannot hold every path */
-    const std::wstring fn = QDir::toNativeSeparators(imagePath).toStdWString();
-    if (archive_read_open_filename_w(a, fn.c_str(), 1024 * 1024) == ARCHIVE_OK
-#else
-    const QByteArray fn = QFile::encodeName(imagePath);
-    if (archive_read_open_filename(a, fn.constData(), 1024 * 1024) == ARCHIVE_OK
-#endif
-        && archive_read_next_header(a, &entry) == ARCHIVE_OK
-        && out.open(QIODevice::WriteOnly)) {
-        QByteArray buf(IMAGEWRITER_BLOCKSIZE, Qt::Uninitialized);
-        /* The partition table, MBR or GPT with its entries, is in here */
-        QByteArray start;
-        const qint64 tableSize = 64 * 1024;
-        qint64 written = 0, headEnd = 0;
-        while (!_cancelled) {
-            const la_ssize_t n = archive_read_data(a, buf.data(), buf.size());
-            if (n <= 0)
-                break;
-            if (out.write(buf.constData(), n) != n)
-                break;
-            written += n;
-            if (!headEnd && start.size() < tableSize)
-                start += buf.left(qMin<qint64>(n, tableSize - start.size()));
-            if (!headEnd && start.size() >= tableSize) {
-                const qint64 partEnd = firstPartitionEnd(start.constData(), start.size());
-                if (partEnd <= 0 || partEnd > maxHeadSize)
-                    break;
-                /* DeviceWrapper reads whole 4 KiB blocks, possibly one past the end */
-                headEnd = ((partEnd + 4095) & ~4095LL) + 4096;
-            }
-            if (headEnd && written >= headEnd) {
-                ok = true;
-                break;
-            }
-        }
-    }
-    out.close();
-    archive_read_free(a);
-    return ok;
-}
-
 bool DfuThread::takeBootloaderFromImage()
 {
     const QUrl url(QString::fromUtf8(_url));
@@ -1154,7 +1062,7 @@ bool DfuThread::takeBootloaderFromImage()
 
         QElapsedTimer timer;
         timer.start();
-        if (!extractImageHead(url.toLocalFile(), tmp.fileName())) {
+        if (!extractImageHead(url.toLocalFile(), tmp.fileName(), [this] { return _cancelled; })) {
             qDebug() << "No bootloader taken from the image:" << firstReason
                      << "and it is not a compressed disk image either";
             return false;

@@ -111,7 +111,6 @@ private:
     bool fetchBootloaderFiles();
     bool takeBootloaderFromImage();
     QString imageBootloaderNoDfuMessage() const;
-    bool extractImageHead(const QString &imagePath, const QString &headPath);
     bool sendBootloaderFiles();
     static bool boardOffers(const char *altSetting);
     bool romStillWaiting();

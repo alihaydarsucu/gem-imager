@@ -1,0 +1,32 @@
+#ifndef IMAGEHEAD_H
+#define IMAGEHEAD_H
+
+/*
+ * The start of a disk image, up to the end of its first partition: what
+ * customization writes into and what the boot binaries are read from.
+ */
+
+#include <functional>
+#include <QString>
+#include "bootpartition.h"
+
+/* Nothing larger than this is held back for customization. The Gemstone boot
+   partition ends at 129 MiB; a layout far beyond that is not one this was
+   written for, and asking for gigabytes of temp space is what streaming avoids. */
+extern const qint64 kMaxHeadSize; // 512 MiB
+
+/*
+ * Where the first partition ends, from the partition table at the start of the
+ * image, or -1 if there is no table to read. Customization only ever touches
+ * partition 1 (DeviceWrapper::fatPartition(1)), so everything it can change
+ * lies before this offset.
+ */
+qint64 firstPartitionEnd(const char *buf, qint64 len);
+
+// Decompresses imagePath up to the end of partition 1 into headPath. False if not a compressed disk image or cancelled.
+bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled = {});
+
+// Inspection of a local image, raw or compressed (tries raw first, then a temporary extracted head in CacheLocation).
+BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::function<bool()> &isCancelled = {});
+
+#endif // IMAGEHEAD_H

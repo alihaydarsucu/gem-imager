@@ -1,6 +1,11 @@
 #include <QtTest>
 #include <QFile>
+#include <QStandardPaths>
+#include <QTemporaryDir>
+#include <archive.h>
+#include <archive_entry.h>
 #include "bootpartition.h"
+#include "imagehead.h"
 #include "fatimage.h"
 
 class TstBootPartition : public QObject
@@ -17,6 +22,8 @@ private slots:
     void unusedGptEntryIsAbsent();
     void unreadableAfterOpen();
     void partitionNotFat();
+    void compressedHeadIsInspected();
+    void uncompressedImageIsInspectedAsItIs();
 };
 
 static FatFile file(const char *name83, const QByteArray &contents)
@@ -137,6 +144,49 @@ void TstBootPartition::partitionNotFat()
     const QString path = writeTemp(tmp, disk);
     QCOMPARE(readBootBinaries(path).result, BootBinariesResult::Absent);
     QCOMPARE(inspectBootPartition(path).support, CustomizationSupport::NotGemstone);
+}
+
+// Compresses bytes into an .xz file holding just that one stream, as images are shipped
+static bool writeXz(const QString &path, const QByteArray &bytes)
+{
+    struct archive *a = archive_write_new();
+    archive_write_add_filter_xz(a);
+    archive_write_set_format_raw(a);
+    bool ok = archive_write_open_filename(a, QFile::encodeName(path).constData()) == ARCHIVE_OK;
+    struct archive_entry *e = archive_entry_new();
+    archive_entry_set_pathname(e, "disk.img");
+    archive_entry_set_filetype(e, AE_IFREG);
+    archive_entry_set_size(e, bytes.size());
+    ok = ok && archive_write_header(a, e) == ARCHIVE_OK
+         && archive_write_data(a, bytes.constData(), bytes.size()) == bytes.size();
+    archive_entry_free(e);
+    ok = archive_write_close(a) == ARCHIVE_OK && ok;
+    archive_write_free(a);
+    return ok;
+}
+
+void TstBootPartition::compressedHeadIsInspected()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QList<FatFile> files = bootFiles();
+    files.append(file("CONFIG  INI", "[all]\n"));
+    // In a real image more partitions follow the boot partition, and the head
+    // is cut one 4 KiB block past its end, so there has to be something there.
+    const QByteArray disk = makeFatDisk(FatKind::Fat16, files, {}, true) + QByteArray(1024 * 1024, '\0');
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString xz = dir.filePath("disk.img.xz");
+    QVERIFY(writeXz(xz, disk));
+    QCOMPARE(inspectBootPartition(xz).support, CustomizationSupport::NotGemstone);
+    QCOMPARE(inspectLocalImage(xz).support, CustomizationSupport::Supported);
+}
+
+void TstBootPartition::uncompressedImageIsInspectedAsItIs()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryFile tmp;
+    const QString path = writeTemp(tmp, makeFatDisk(FatKind::Fat16, bootFiles()));
+    QCOMPARE(inspectLocalImage(path).support, CustomizationSupport::NotGemstone);
 }
 
 QTEST_APPLESS_MAIN(TstBootPartition)
