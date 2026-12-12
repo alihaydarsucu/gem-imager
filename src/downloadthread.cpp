@@ -1032,6 +1032,12 @@ bool DownloadThread::_customizeImage(const QString &failureText)
     }
     catch (std::runtime_error &err)
     {
+        /* Network Boot reports the failure as it always has */
+        if (_destination == "uniflash")
+        {
+            emit error(err.what());
+            return false;
+        }
         const QString text = !failureText.isEmpty() ? failureText
             : tr("The image was written, but customizing it failed (%1). Its partition table has not been written, so the device will not start.<br><br>Write the image again without customization.");
         emit error(text.arg(QString::fromUtf8(err.what())));
