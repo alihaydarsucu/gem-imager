@@ -22,6 +22,7 @@
 #include "config.h"
 #include "powersaveblocker.h"
 #include "drivelistmodel.h"
+#include "bootpartition.h"
 #include "dependencies/crypt/des.h"
 
 class QQmlApplicationEngine;
@@ -238,11 +239,18 @@ protected:
     void _parseXZFile();
     void _determineLocalImageSize();
     bool customizationWritesToImage() const;
-    void _startDfuThread();
+    void _startDfuThread(bool customize);
     QString _pubKeyFileName();
     QString _privKeyFileName();
     QString _sshKeyDir();
     QString _sshKeyGen();
+
+private:
+    bool decideCustomization(bool &customize);
+    void passCustomizationTo(DownloadThread *thread, bool customize);
+    /* What the boot partition of _inspectedUrl holds, if it has been inspected */
+    BootPartitionInspection _sourceInspection{CustomizationSupport::NotInspected, {}};
+    QUrl _inspectedUrl;
 };
 
 #endif // IMAGEWRITER_H

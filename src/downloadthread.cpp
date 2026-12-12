@@ -1032,7 +1032,8 @@ bool DownloadThread::_customizeImage()
     }
     catch (std::runtime_error &err)
     {
-        emit error(err.what());
+        /* DfuThread customizes the head it holds back through here as well */
+        emit error(tr("The image was written, but customizing it failed (%1). Its partition table has not been written, so the device will not start.<br><br>Write the image again without customization.").arg(QString::fromUtf8(err.what())));
         return false;
     }
 
