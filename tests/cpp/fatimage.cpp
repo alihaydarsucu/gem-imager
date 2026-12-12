@@ -87,11 +87,10 @@ QByteArray makeFatDisk(FatKind kind, const QList<FatFile> &files, const QByteArr
 
     quint32 nextCluster = 2;
     for (const FatFile &f : files) {
-        if (!f.longName.isEmpty())
-            qFatal("makeFatDisk: FatFile::longName (LFN entries) is not implemented yet");
         if (f.shortName83.size() != 11)
             qFatal("makeFatDisk: shortName83 must be 11 bytes");
-        if (quint32(entry + 1) * 32 > g.rootEntries * 32)
+        const int lfnEntries = (f.longName.size() + 12) / 13;
+        if (quint32(entry + lfnEntries + 1) * 32 > g.rootEntries * 32)
             qFatal("makeFatDisk: root directory full");
 
         quint32 first = 0, count = 0;
@@ -107,6 +106,28 @@ QByteArray makeFatDisk(FatKind kind, const QList<FatFile> &files, const QByteArr
                 memcpy(part.data() + (dataStart + (first - 2) * g.secPerClus) * kSector,
                        f.contents.constData(), size_t(f.contents.size()));
             nextCluster += count;
+        }
+
+        // VFAT long name entries, last part first, directly before the short entry
+        if (lfnEntries) {
+            quint8 sum = 0;
+            for (char c : f.shortName83)
+                sum = quint8(((sum & 1) << 7) + (sum >> 1) + quint8(c));
+            for (int n = lfnEntries; n >= 1; n--) {
+                char *l = entryPtr();
+                l[0] = char(n == lfnEntries ? (n | 0x40) : n);
+                l[11] = char(0x0F);
+                l[13] = char(sum);
+                static const int offsets[13] = {1, 3, 5, 7, 9, 14, 16, 18, 20, 22, 24, 28, 30};
+                for (int k = 0; k < 13; k++) {
+                    const int idx = (n - 1) * 13 + k;
+                    quint16 ch = idx < f.longName.size() ? f.longName[idx].unicode()
+                               : idx == f.longName.size() ? 0x0000 : 0xFFFF;
+                    l[offsets[k]] = char(ch & 0xFF);
+                    l[offsets[k] + 1] = char(ch >> 8);
+                }
+                entry++;
+            }
         }
 
         char *e = entryPtr();
