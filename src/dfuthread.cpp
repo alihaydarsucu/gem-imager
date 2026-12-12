@@ -281,7 +281,9 @@ bool DfuThread::openStreamToRawemmc()
             break;
         if (attempt == maxAttempts) {
             if (_bootloaderFromImage) {
-                emit error(imageBootloaderNoDfuMessage());
+                const QString driverHint = DfuDriver::missingDriverHint(DfuWrapper::TI_VENDOR_ID,
+                                                                        DfuWrapper::TI_PRODUCT_ID);
+                emit error(driverHint.isEmpty() ? imageBootloaderNoDfuMessage() : driverHint);
                 goto fail;
             }
             emit error(tr("No DFU device found (VID:0x%1 PID:0x%2 alt:%3) after %4 retries")
@@ -873,11 +875,13 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
             connect(dfu, &DfuWrapper::streamProgress, this, &DfuThread::onStreamProgress);
 
         bool found = false;
+        bool searched = false;   /* USB was initialised, so a failed search means "not offered" */
         bool ok = dfu->initialize()
+               && (searched = true)
                && (found = dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID, altSetting))
                && (resetAfter ? dfu->downloadFile(filePath, true)
                               : dfu->downloadFileStreaming(filePath));
-        deviceNeverFound = !found && (attempt == 1 || deviceNeverFound);
+        deviceNeverFound = (searched && !found) && (attempt == 1 || deviceNeverFound);
 
         bool cancelled = dfu->isCancelled();
         lastError = dfu->lastError();
