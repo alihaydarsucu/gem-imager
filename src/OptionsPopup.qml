@@ -43,6 +43,7 @@ Window {
     property string savedPasswordCrypt6: ""
 
     signal saveSettingsSignal(var settings)
+    signal writeWithoutCustomizationSignal()
 
     // Keys only attaches to Items; this is a Window, so use Shortcut instead
     Shortcut {
@@ -754,6 +755,16 @@ Window {
 
             Item {
                 Layout.fillWidth: true
+            }
+
+            /* Neither applies nor saves the settings: they stay as they are
+               for the next image */
+            ImButtonRed {
+                text: qsTr("WRITE WITHOUT CUSTOMIZATION")
+                onClicked: {
+                    popup.close()
+                    popup.writeWithoutCustomizationSignal()
+                }
             }
 
             ImButtonRed {

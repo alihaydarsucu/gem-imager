@@ -43,6 +43,7 @@
  #include <QVersionNumber>
  #include <QtNetwork>
  #include <QSerialPortInfo>
+ #include <QThread>
  #ifndef QT_NO_WIDGETS
  #include <QFileDialog>
  #include <QApplication>
@@ -244,6 +245,15 @@
  
  ImageWriter::~ImageWriter()
  {
+     /* Cancel any inspection still running: a QThread must not be destroyed
+        while it runs, and the workers use this object */
+     ++_inspectionGeneration;
+     for (QThread *thread : std::as_const(_inspectionThreads))
+     {
+         thread->wait();
+         delete thread;
+     }
+
      if (_trans)
      {
          QCoreApplication::removeTranslator(_trans);
@@ -277,6 +287,8 @@
      _parentCategory = parentcategory;
      _osName = osname;
      _initFormat = (initFormat == "none") ? "" : initFormat;
+     /* Whatever an inspection still running finds is about the previous image */
+     ++_inspectionGeneration;
  
      if (!_downloadLen && url.isLocalFile())
      {
@@ -1013,6 +1025,51 @@ bool ImageWriter::decideCustomization(bool &customize)
     if (_sourceInspection.support == CustomizationSupport::NotInspected)
         qDebug() << "Customizing an image whose boot partition was not inspected:" << _sourceInspection.reason;
     return true;
+}
+
+/*
+ * Inspect the image before the options window opens, so that a window whose
+ * settings would not be written is not shown at all. Decompressing the start
+ * of an image can take a while, so it runs on a worker thread. A result is
+ * cached for decideCustomization() under the same rule as there, so the
+ * write that follows does not inspect again on this thread.
+ */
+void ImageWriter::inspectSourceImage()
+{
+    const quint64 generation = ++_inspectionGeneration;
+
+    if (_dst == "uniflash" || !_src.isLocalFile())
+    {
+        emit sourceImageInspected(int(CustomizationSupport::NotInspected), QString());
+        return;
+    }
+    if (_inspectedUrl == _src)
+    {
+        emit sourceImageInspected(int(_sourceInspection.support), _sourceInspection.reason);
+        return;
+    }
+
+    const QUrl url = _src;
+    auto result = std::make_shared<BootPartitionInspection>();
+    QThread *thread = QThread::create([this, generation, path = url.toLocalFile(), result] {
+        *result = inspectLocalImage(path, [this, generation] { return _inspectionGeneration != generation; });
+    });
+    _inspectionThreads.append(thread);
+    /* finished is emitted on the worker thread, so this is queued to ours */
+    connect(thread, &QThread::finished, this, [this, thread, generation, url, result] {
+        _inspectionThreads.removeOne(thread);
+        thread->deleteLater();
+        if (_inspectionGeneration != generation)
+            return;
+        /* An inspection that could not be done is tried again next time */
+        if (result->support != CustomizationSupport::NotInspected)
+        {
+            _sourceInspection = *result;
+            _inspectedUrl = url;
+        }
+        emit sourceImageInspected(int(result->support), result->reason);
+    });
+    thread->start();
 }
 
 /* Without customize, the thread gets nothing to write into the image */

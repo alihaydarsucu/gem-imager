@@ -6,6 +6,7 @@
  * Copyright (C) 2020 Raspberry Pi Ltd
  */
 
+#include <atomic>
 #include <memory>
 
 #include <QJsonArray>
@@ -30,6 +31,7 @@ class DownloadThread;
 class DfuThread;
 class QNetworkReply;
 class QTranslator;
+class QThread;
 
 class ImageWriter : public QObject
 {
@@ -57,6 +59,11 @@ public:
 
     /* Returns true if src and dst are set */
     Q_INVOKABLE bool readyToWrite();
+
+    /* Inspect the boot partition of a local image on a worker thread and emit
+       sourceImageInspected(). Non-local images and Network Boot get
+       NotInspected at once. */
+    Q_INVOKABLE void inspectSourceImage();
 
     /* Start writing */
     Q_INVOKABLE void startWrite();
@@ -185,6 +192,8 @@ signals:
     void preparationStatusUpdate(QVariant msg);
     void osListPrepared();
     void networkInfo(QVariant msg);
+    /* support is a CustomizationSupport value */
+    void sourceImageInspected(int support, QString reason);
 
 protected slots:
 
@@ -251,6 +260,10 @@ private:
     /* What the boot partition of _inspectedUrl holds, if it has been inspected */
     BootPartitionInspection _sourceInspection{CustomizationSupport::NotInspected, {}};
     QUrl _inspectedUrl;
+    /* Raised by setSrc() and by each inspectSourceImage(): a worker started
+       under an older value is cancelled and its result dropped */
+    std::atomic<quint64> _inspectionGeneration{0};
+    QList<QThread *> _inspectionThreads;
 };
 
 #endif // IMAGEWRITER_H

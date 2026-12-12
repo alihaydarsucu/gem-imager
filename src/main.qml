@@ -300,13 +300,13 @@ ApplicationWindow {
                         Accessible.description: qsTr("Select this button to start writing the image")
                         enabled: false
                         onClicked: {
-                            // Open options popup for both DFU and normal modes
-                            optionspopup.openPopup()
-                            
                             // For non-DFU mode, check if ready to write
                             if (!isDfuMode && !imageWriter.readyToWrite()) {
                                 return
                             }
+                            // The options window opens once the image is known
+                            // to use it (onSourceImageInspected)
+                            startImageCheck()
                         }
                     }
                 }
@@ -1500,6 +1500,71 @@ ApplicationWindow {
             usesavedsettingspopup.hasSavedSettings = true
             confirmwritepopup.askForConfirmation()
         }
+        onWriteWithoutCustomizationSignal: writeWithoutCustomization()
+    }
+
+    MsgPopup {
+        id: notgemstonepopup
+        title: qsTr("OS Customization")
+        text: qsTr("This image does not use the customization settings. It will be written without customization.")
+        onClosed: writeWithoutCustomization()
+    }
+
+    MsgPopup {
+        id: unreadablepopup
+        continueButton: false
+        yesButton: true
+        noButton: true
+        title: qsTr("Error")
+        onYes: writeWithoutCustomization()
+    }
+
+    /* Set while NEXT waits for imageWriter.inspectSourceImage() */
+    property bool checkingImage: false
+
+    function startImageCheck() {
+        checkingImage = true
+        writebutton.enabled = false
+        osbutton.enabled = false
+        dstbutton.enabled = false
+        hwbutton.enabled = false
+        progressText.text = qsTr("Checking the image...")
+        progressText.visible = true
+        imageWriter.inspectSourceImage()
+    }
+
+    function endImageCheck() {
+        checkingImage = false
+        progressText.visible = false
+        osbutton.enabled = true
+        dstbutton.enabled = true
+        hwbutton.enabled = true
+        writebutton.enabled = isDfuMode || imageWriter.readyToWrite()
+    }
+
+    Connections {
+        target: imageWriter
+        // support is a CustomizationSupport value
+        function onSourceImageInspected(support, reason) {
+            if (!checkingImage)
+                return
+            endImageCheck()
+            if (support === 1) {
+                // Not a Gemstone image: its options would not be written
+                notgemstonepopup.openPopup()
+            } else if (support === 2) {
+                unreadablepopup.text = qsTr("This image cannot be customized: %1<br><br>Do you want to write it without customization?").arg(reason)
+                unreadablepopup.openPopup()
+            } else {
+                // Supported, or not known: as before there was an inspection
+                optionspopup.openPopup()
+            }
+        }
+    }
+
+    function writeWithoutCustomization() {
+        imageWriter.setImageCustomization("", "", "", "", "", "")
+        confirmwritepopup.askForConfirmation()
     }
 
     UseSavedSettingsPopup {
@@ -1708,6 +1773,10 @@ ApplicationWindow {
     }
 
     function onFileSelected(file) {
+        // A file dropped while NEXT waits: the inspection of the previous
+        // image is dropped, so do not wait for it
+        if (checkingImage)
+            endImageCheck()
         imageWriter.setSrc(file)
         osbutton.text = imageWriter.srcFileName()
         ospopup.close()
