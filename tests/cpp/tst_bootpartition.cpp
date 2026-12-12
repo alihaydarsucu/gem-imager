@@ -14,6 +14,9 @@ private slots:
     void gemstoneLinuxWithoutConfigIni();
     void configIniIsEnough();
     void androidBootPartition();
+    void unusedGptEntryIsAbsent();
+    void unreadableAfterOpen();
+    void partitionNotFat();
 };
 
 static FatFile file(const char *name83, const QByteArray &contents)
@@ -99,6 +102,40 @@ void TstBootPartition::androidBootPartition()
 {
     QTemporaryFile tmp;
     const QString path = writeTemp(tmp, makeFatDisk(FatKind::Fat16, bootFiles()));
+    QCOMPARE(inspectBootPartition(path).support, CustomizationSupport::NotGemstone);
+}
+
+void TstBootPartition::unusedGptEntryIsAbsent()
+{
+    QByteArray disk = makeFatDisk(FatKind::Fat16, bootFiles(), {}, true);
+    // Zero GPT entry 1 (LBA 2). The reader checks no GPT CRCs, so they are left as they are.
+    disk.replace(2 * 512, 128, QByteArray(128, '\0'));
+    QTemporaryFile tmp;
+    const QString path = writeTemp(tmp, disk);
+    QCOMPARE(readBootBinaries(path).result, BootBinariesResult::Absent);
+    QCOMPARE(inspectBootPartition(path).support, CustomizationSupport::NotGemstone);
+}
+
+void TstBootPartition::unreadableAfterOpen()
+{
+    QByteArray disk = makeFatDisk(FatKind::Fat16, bootFiles());
+    // First root entry (tiboot3.bin): first cluster beyond the partition
+    const int entry = 2048 * 512 + (1 + 2 * 32) * 512;
+    disk[entry + 26] = char(0xF0);
+    disk[entry + 27] = char(0xFF);
+    QTemporaryFile tmp;
+    const QString path = writeTemp(tmp, disk);
+    QCOMPARE(readBootBinaries(path).result, BootBinariesResult::Unreadable);
+}
+
+void TstBootPartition::partitionNotFat()
+{
+    QByteArray disk = makeFatDisk(FatKind::Fat16, bootFiles());
+    disk[2048 * 512 + 510] = 0;
+    disk[2048 * 512 + 511] = 0;
+    QTemporaryFile tmp;
+    const QString path = writeTemp(tmp, disk);
+    QCOMPARE(readBootBinaries(path).result, BootBinariesResult::Absent);
     QCOMPARE(inspectBootPartition(path).support, CustomizationSupport::NotGemstone);
 }
 

@@ -27,8 +27,6 @@
 #include <QSet>
 #include <cstring>
 #include "dependencies/drivelist/src/drivelist.hpp"
-#include "devicewrapper.h"
-#include "devicewrapperfatpartition.h"
 #include "bootpartition.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -1147,7 +1145,8 @@ bool DfuThread::takeBootloaderFromImage()
     if (boot.result == BootBinariesResult::Unreadable) {
         /* Do not quietly switch to another bootloader than the image's own */
         qDebug() << "The image's boot partition cannot be read:" << boot.reason;
-        _bootloaderError = boot.reason;
+        _bootloaderUnreadable = true;
+        _bootloaderError = boot.reason.isEmpty() ? tr("unknown error") : boot.reason;
         return false;
     }
     QByteArray *contents = boot.contents;
@@ -1175,6 +1174,7 @@ bool DfuThread::takeBootloaderFromImage()
 bool DfuThread::fetchBootloaderFiles()
 {
     _bootloaderError.clear();
+    _bootloaderUnreadable = false;
 
     /*
      * For trying out a bootloader before it is published: take tiboot3.bin,
@@ -1211,7 +1211,7 @@ bool DfuThread::fetchBootloaderFiles()
 
     if (takeBootloaderFromImage())
         return true;
-    if (!_bootloaderError.isEmpty()) {
+    if (_bootloaderUnreadable) {
         emit error(tr("The image's boot partition cannot be read (%1). It is not written with a different bootloader.").arg(_bootloaderError));
         return false;
     }

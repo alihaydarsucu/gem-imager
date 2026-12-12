@@ -14,6 +14,7 @@ private slots:
     void fat12MultiClusterRoundTrip();
     void fat12EndOfChain();
     void fat12EntryStraddlesSector();
+    void longNameOfThirteenCharacters();
 };
 
 void TstFat::labelBeforeFirstFile()
@@ -146,6 +147,21 @@ void TstFat::fat12EntryStraddlesSector()
     const QByteArray copy1 = file.read(fatBytes);
     file.seek(fat1 + fatBytes);
     QCOMPARE(file.read(fatBytes), copy1);
+}
+
+void TstFat::longNameOfThirteenCharacters()
+{
+    // A long name that fills its LFN entry exactly has no terminator
+    FatFile f;
+    f.shortName83 = "ABCDEF~1TX ";
+    f.contents = "x";
+    f.longName = "abcdefghij.tx";
+    QCOMPARE(f.longName.size(), 13);
+    QTemporaryFile tmp;
+    QFile file(writeTemp(tmp, makeFatDisk(FatKind::Fat16, {f})));
+    QVERIFY(file.open(QIODevice::ReadWrite));
+    DeviceWrapper dw(&file);
+    QVERIFY(dw.fatPartition(1)->fileExists("abcdefghij.tx"));
 }
 
 QTEST_APPLESS_MAIN(TstFat)

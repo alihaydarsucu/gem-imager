@@ -42,17 +42,13 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
     _fat32_firstRootDirCluster = bpb.fat32.BPB_RootClus;
     _countOfClusters = countOfClusters;
 
-    if (!_bytesPerSector)
-        _type = EXFAT;
-    else if (countOfClusters < 4085)
+    if (countOfClusters < 4085)
         _type = FAT12;
     else if (countOfClusters < 65525)
         _type = FAT16;
     else
         _type = FAT32;
 
-    if (_type == EXFAT)
-        throw FatUnsupportedError("exFAT file system not supported");
     if (_bytesPerSector % 4)
         throw FatUnsupportedError("FAT file system: invalid bytes per sector");
 
@@ -444,7 +440,7 @@ bool DeviceWrapperFatPartition::getDirEntry(const QString &longFilename, struct 
         {
             if (entry->DIR_Name[0] != 0xE5)
             {
-                if (filenameRead.indexOf(QChar::Null))
+                if (filenameRead.indexOf(QChar::Null) != -1)
                     filenameRead.truncate(filenameRead.indexOf(QChar::Null));
 
                 //qDebug() << "Long filename:" << filenameRead << "DIR_Name:" << QByteArray((char *) entry->DIR_Name, sizeof(entry->DIR_Name)) << "Short:" << _dirEntryToShortName(entry);

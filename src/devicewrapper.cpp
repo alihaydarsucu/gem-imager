@@ -179,6 +179,10 @@ DeviceWrapperFatPartition *DeviceWrapper::fatPartition(int nr)
 
         pread((char *) &gptpart, sizeof(gptpart), gpt.PartitionEntryLBA*512 + gpt.SizeOfPartitionEntry*(nr-1));
 
+        /* An unused entry has a zero start; reading from there would give the protective MBR */
+        if (!gptpart.StartingLBA || !gptpart.EndingLBA)
+            throw NoPartitionError("Partition does not exist");
+
         return new DeviceWrapperFatPartition(this, gptpart.StartingLBA*512, (gptpart.EndingLBA-gptpart.StartingLBA+1)*512, this);
     }
 
