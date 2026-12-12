@@ -37,6 +37,7 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
     _bytesPerCluster = bpb.fat16.BPB_SecPerClus * _bytesPerSector;
     _fat16_firstRootDirSector = bpb.fat16.BPB_RsvdSecCnt + (bpb.fat16.BPB_NumFATs * bpb.fat16.BPB_FATSz16);
     _fat32_firstRootDirCluster = bpb.fat32.BPB_RootClus;
+    _countOfClusters = countOfClusters;
 
     if (!_bytesPerSector)
         _type = EXFAT;
@@ -47,8 +48,6 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
     else
         _type = FAT32;
 
-    if (_type == FAT12)
-        throw std::runtime_error("FAT12 file system not supported");
     if (_type == EXFAT)
         throw std::runtime_error("exFAT file system not supported");
     if (_bytesPerSector % 4)
@@ -60,8 +59,9 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
         _fatStartOffset.append(_firstFatStartOffset + (i * _fatSize * _bytesPerSector));
     }
 
-    if (_type == FAT16)
+    if (_type != FAT32)
     {
+        /* FAT12/FAT16: fixed root directory region, no FSinfo */
         _fat32_fsinfoSector = 0;
         _clusterOffset = (_fat16_firstRootDirSector+_fat16_rootDirSectors) * _bytesPerSector;
     }
@@ -74,6 +74,20 @@ DeviceWrapperFatPartition::DeviceWrapperFatPartition(DeviceWrapper *dw, quint64 
 
 uint32_t DeviceWrapperFatPartition::allocateCluster()
 {
+    if (_type == FAT12)
+    {
+        /* Data clusters are numbered 2 .. _countOfClusters+1 */
+        for (uint32_t cluster = 2; cluster < _countOfClusters + 2; cluster++)
+        {
+            if (getFAT(cluster) == 0)
+            {
+                setFAT12(cluster, 0xFFF);
+                return cluster;
+            }
+        }
+        throw std::runtime_error("Out of disk space on FAT partition");
+    }
+
     char sector[_bytesPerSector];
     int bytesPerEntry = (_type == FAT16 ? 2 : 4);
     int entriesPerSector = _bytesPerSector/bytesPerEntry;
@@ -122,13 +136,36 @@ uint32_t DeviceWrapperFatPartition::allocateCluster(uint32_t previousCluster)
 
     if (previousCluster)
     {
-        if (_type == FAT16)
+        if (_type == FAT12)
+            setFAT12(previousCluster, newCluster);
+        else if (_type == FAT16)
             setFAT16(previousCluster, newCluster);
         else
             setFAT32(previousCluster, newCluster);
     }
 
     return newCluster;
+}
+
+void DeviceWrapperFatPartition::setFAT12(uint16_t cluster, uint16_t value)
+{
+    /* A 12-bit entry starts at byte cluster + cluster/2; even clusters use the
+       low 12 bits of the 16-bit word, odd clusters the high 12 bits. The other
+       nibble belongs to the neighbouring entry and must be preserved. */
+    for (auto fatStart : std::as_const(_fatStartOffset))
+    {
+        uint16_t word;
+        seek(fatStart + cluster + cluster / 2);
+        read((char *) &word, 2);
+
+        if (cluster % 2 == 0)
+            word = (word & 0xF000) | (value & 0x0FFF);
+        else
+            word = (word & 0x000F) | ((value & 0x0FFF) << 4);
+
+        seek(fatStart + cluster + cluster / 2);
+        write((char *) &word, 2);
+    }
 }
 
 void DeviceWrapperFatPartition::setFAT16(uint16_t cluster, uint16_t value)
@@ -161,7 +198,9 @@ void DeviceWrapperFatPartition::setFAT32(uint32_t cluster, uint32_t value)
 
 void DeviceWrapperFatPartition::setFAT(uint32_t cluster, uint32_t value)
 {
-    if (_type == FAT16)
+    if (_type == FAT12)
+        setFAT12(cluster, value);
+    else if (_type == FAT16)
         setFAT16(cluster, value);
     else
         setFAT32(cluster, value);
@@ -169,7 +208,14 @@ void DeviceWrapperFatPartition::setFAT(uint32_t cluster, uint32_t value)
 
 uint32_t DeviceWrapperFatPartition::getFAT(uint32_t cluster)
 {
-    if (_type == FAT16)
+    if (_type == FAT12)
+    {
+        uint16_t word;
+        seek(_firstFatStartOffset + cluster + cluster / 2);
+        read((char *) &word, 2);
+        return (cluster % 2 == 0) ? (word & 0x0FFF) : (word >> 4);
+    }
+    else if (_type == FAT16)
     {
         uint16_t result;
         seek(_firstFatStartOffset + cluster * 2);
@@ -192,7 +238,8 @@ QList<uint32_t> DeviceWrapperFatPartition::getClusterChain(uint32_t firstCluster
 
     while (true)
     {
-        if ( (_type == FAT16 && cluster > 0xFFF7)
+        if ( (_type == FAT12 && cluster >= 0xFF8)
+             || (_type == FAT16 && cluster > 0xFFF7)
              || (_type == FAT32 && cluster > 0xFFFFFF7))
         {
             /* Reached EOF */
@@ -301,7 +348,9 @@ void DeviceWrapperFatPartition::writeFile(const QString &filename, const QByteAr
 
         if (!clusterList.isEmpty())
         {
-            if (_type == FAT16)
+            if (_type == FAT12)
+                setFAT12(clusterList.last(), 0xFFF);
+            else if (_type == FAT16)
                 setFAT16(clusterList.last(), 0xFFFF);
             else
                 setFAT32(clusterList.last(), 0xFFFFFFF);
@@ -334,7 +383,7 @@ void DeviceWrapperFatPartition::writeFile(const QString &filename, const QByteAr
 
     /* Update directory entry */
     if (clusterList.isEmpty())
-        firstCluster = (_type == FAT16 ? 0xFFFF : 0xFFFFFFF);
+        firstCluster = (_type == FAT12 ? 0xFFF : (_type == FAT16 ? 0xFFFF : 0xFFFFFFF));
     else
         firstCluster = clusterList.first();
 
@@ -571,7 +620,7 @@ void DeviceWrapperFatPartition::writeDirEntryAtCurrentPos(struct dir_entry *dirE
 void DeviceWrapperFatPartition::openDir()
 {
     /* Seek to start of root directory */
-    if (_type == FAT16)
+    if (_type != FAT32)
     {
         seek(_fat16_firstRootDirSector * _bytesPerSector);
     }
