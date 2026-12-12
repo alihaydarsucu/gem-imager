@@ -28,6 +28,7 @@
 #include <cstring>
 #include "dependencies/drivelist/src/drivelist.hpp"
 #include "bootpartition.h"
+#include "ubootenv.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <winioctl.h>
@@ -246,8 +247,18 @@ bool DfuThread::customizeAndSendHead()
     return true;
 }
 
+QString DfuThread::imageBootloaderNoDfuMessage() const
+{
+    return tr("The board did not enter DFU mode with the bootloader from the image; "
+              "it may have started the system on its eMMC instead.<br><br>"
+              "Power off the board, set the boot switches to DFU mode again, "
+              "restore power and retry.");
+}
+
 bool DfuThread::openStreamToRawemmc()
 {
+    /* An image's own U-Boot may start the system instead of DFU mode: give up sooner then */
+    const int maxAttempts = _bootloaderFromImage ? 3 : 15;
     DfuWrapper *dfu = new DfuWrapper(nullptr);
     setActiveDfu(dfu);
     connect(dfu, &DfuWrapper::statusMessage, this, [this](const QString &m) {
@@ -262,13 +273,17 @@ bool DfuThread::openStreamToRawemmc()
     /* U-Boot needs a moment after the bootloader stage before it offers the
        rawemmc alt-setting, and the caller has already waited; still allow a few
        attempts rather than failing on the first miss. */
-    for (int attempt = 1; attempt <= 15; attempt++) {
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
         if (_cancelled)
             goto fail;
         if (dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID,
                             DfuWrapper::ALT_RAWEMMC))
             break;
-        if (attempt == 15) {
+        if (attempt == maxAttempts) {
+            if (_bootloaderFromImage) {
+                emit error(imageBootloaderNoDfuMessage());
+                goto fail;
+            }
             emit error(tr("No DFU device found (VID:0x%1 PID:0x%2 alt:%3) after %4 retries")
                        .arg(DfuWrapper::TI_VENDOR_ID, 4, 16, QChar('0'))
                        .arg(DfuWrapper::TI_PRODUCT_ID, 4, 16, QChar('0'))
@@ -885,7 +900,9 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
        stages), and then power cycling is the wrong advice. */
     const QString driverHint = DfuDriver::missingDriverHint(DfuWrapper::TI_VENDOR_ID,
                                                             DfuWrapper::TI_PRODUCT_ID);
-    if (!driverHint.isEmpty())
+    if (_bootloaderFromImage && altSetting == QLatin1String(DfuWrapper::ALT_RAWEMMC))
+        emit error(imageBootloaderNoDfuMessage());
+    else if (!driverHint.isEmpty())
         emit error(tr("DFU transfer failed while sending %1: %2<br><br>%3")
                    .arg(altSetting, lastError, driverHint));
     else
@@ -1151,8 +1168,9 @@ bool DfuThread::takeBootloaderFromImage()
     }
     QByteArray *contents = boot.contents;
 
-    if (!contents[2].contains("bootcmd_dfu")) {
-        qDebug() << "The image's U-Boot has no DFU boot flow; using the server's bootloader";
+    if (!UBootEnv::entersDfuMode(contents[2])) {
+        qDebug() << "The image's U-Boot does not start DFU mode; using the server's bootloader";
+        emit dfuProgress(40, tr("The image's bootloader does not support DFU mode; writing with the T3 Gemstone bootloader."));
         return false;
     }
 
@@ -1168,6 +1186,7 @@ bool DfuThread::takeBootloaderFromImage()
         _bootloaderFiles[i] = tmp.fileName();
         qDebug() << "Ready" << names[i] << "from the image's boot partition";
     }
+    _bootloaderFromImage = true;
     return true;
 }
 
@@ -1175,6 +1194,7 @@ bool DfuThread::fetchBootloaderFiles()
 {
     _bootloaderError.clear();
     _bootloaderUnreadable = false;
+    _bootloaderFromImage = false;
 
     /*
      * For trying out a bootloader before it is published: take tiboot3.bin,

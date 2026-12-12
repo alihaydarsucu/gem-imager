@@ -63,6 +63,7 @@ private:
     QString _bootloaderFiles[3];
     QString _bootloaderError;
     bool _bootloaderUnreadable = false;
+    bool _bootloaderFromImage = false;
     QByteArray _expectedTiboot3Hash;
     QByteArray _expectedTisplHash;
     QByteArray _expectedUbootHash;
@@ -109,6 +110,7 @@ private:
     QString _streamError;
     bool fetchBootloaderFiles();
     bool takeBootloaderFromImage();
+    QString imageBootloaderNoDfuMessage() const;
     bool extractImageHead(const QString &imagePath, const QString &headPath);
     bool sendBootloaderFiles();
     static bool boardOffers(const char *altSetting);

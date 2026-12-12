@@ -35,3 +35,5 @@ gem_add_test(tst_bootpartition tst_bootpartition.cpp fatimage.cpp fatimage.h
     ../../src/devicewrapperblockcacheentry.cpp ../../src/devicewrapperblockcacheentry.h
     ../../src/devicewrapperpartition.cpp ../../src/devicewrapperpartition.h
     ../../src/devicewrapperfatpartition.cpp ../../src/devicewrapperfatpartition.h)
+
+gem_add_test(tst_ubootenv tst_ubootenv.cpp ../../src/ubootenv.cpp ../../src/ubootenv.h)
