@@ -1,3 +1,8 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ * Copyright (C) 2026 T3 Gemstone
+ */
+
 #include <QtTest>
 #include <QFile>
 #include <QStandardPaths>
