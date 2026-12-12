@@ -1396,7 +1396,7 @@ ApplicationWindow {
     MsgPopup {
         id: emmcBootmodePopup
         title: qsTr("Boot Mode Switch")
-        text: qsTr("DFU programming completed successfully!<br><br>After powering off the card, set the boot mode switches to eMMC Boot as shown in the image. Upon restoring power, the system will boot automatically.")
+        text: qsTr("The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.<br><br>Power off the board and set the boot mode switches to eMMC Boot as shown in the image. If it does not start, check the serial console for ERROR lines.")
         imageSource: "icons/emmc-bootmode.svg"
     }
 

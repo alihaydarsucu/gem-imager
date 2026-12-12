@@ -442,8 +442,7 @@ void DfuThread::runWrite()
             delete _macUmsDisk;
             _macUmsDisk = nullptr;
 #endif
-            emit dfuProgress(100, tr("Image written to eMMC successfully! Power off the board "
-                                     "and switch the boot mode to eMMC."));
+            emit dfuProgress(100, tr("The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.<br><br>Power off the board and switch the boot mode to eMMC. If it does not start, check the serial console for ERROR lines."));
             QThread::msleep(1000);
             emit success();
             return;
@@ -508,8 +507,7 @@ void DfuThread::runWrite()
     }
 
     if (!waitForBoardToLeaveUsb(false)) return;
-    emit dfuProgress(100, tr("Image written to eMMC successfully! Power off the board "
-                             "and switch the boot mode to eMMC."));
+    emit dfuProgress(100, tr("The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.<br><br>Power off the board and switch the boot mode to eMMC. If it does not start, check the serial console for ERROR lines."));
     QThread::msleep(1000);
     emit success();
 }
