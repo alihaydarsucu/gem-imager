@@ -1,0 +1,24 @@
+cmake_minimum_required(VERSION 3.16)
+project(gem-imager-tests LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Test)
+enable_testing()
+
+# gem_add_test(name sources...)
+# Builds the executable "name" from the listed sources (the test's own
+# tst_*.cpp and any ../../src/*.cpp or .h it needs, the latter so that moc
+# sees Q_OBJECT classes) and registers it with CTest.
+function(gem_add_test name)
+    add_executable(${name} ${ARGN})
+    target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../src)
+    # Sources such as crashlog.cpp expect the version as a compile definition.
+    target_compile_definitions(${name} PRIVATE IMAGER_VERSION_STR="test")
+    target_link_libraries(${name} PRIVATE Qt6::Core Qt6::Test)
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+gem_add_test(tst_redact tst_redact.cpp ../../src/crashlog.cpp)
