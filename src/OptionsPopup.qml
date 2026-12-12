@@ -32,6 +32,8 @@ Window {
        whose name does not tell its type keeps the option. */
     property bool vncAvailable: true
     property bool hasSavedSettings: false
+    /* Network Boot always customizes its image */
+    property bool writeWithoutCustomizationAvailable: true
     property string config
     property string cmdline
     property string firstrun
@@ -761,6 +763,7 @@ Window {
                for the next image */
             ImButtonRed {
                 text: qsTr("WRITE WITHOUT CUSTOMIZATION")
+                visible: popup.writeWithoutCustomizationAvailable
                 onClicked: {
                     popup.close()
                     popup.writeWithoutCustomizationSignal()

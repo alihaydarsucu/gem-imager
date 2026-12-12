@@ -1495,6 +1495,7 @@ ApplicationWindow {
         minimumWidth: 450
         minimumHeight: 400
         id: optionspopup
+        writeWithoutCustomizationAvailable: !window.isUniflashMode
         onSaveSettingsSignal: (settings) => {
             imageWriter.setSavedCustomizationSettings(settings)
             usesavedsettingspopup.hasSavedSettings = true
