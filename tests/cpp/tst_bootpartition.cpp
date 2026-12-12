@@ -32,6 +32,7 @@ private slots:
     void compressedNonDiskImageFallsBack();
     void truncatedCompressedImageIsNotInspected();
     void noTemporarySpaceIsNotInspected();
+    void imageThatCannotBeOpenedIsNotInspected();
 };
 
 static FatFile file(const char *name83, const QByteArray &contents)
@@ -251,6 +252,20 @@ void TstBootPartition::noTemporarySpaceIsNotInspected()
              "CacheLocation is expected under HOME in test mode");
     QCOMPARE(result.support, CustomizationSupport::NotInspected);
     QVERIFY(!result.reason.isEmpty());
+}
+
+// Not yet there (still being copied) or locked: a later try may succeed
+void TstBootPartition::imageThatCannotBeOpenedIsNotInspected()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString missing = dir.filePath("missing.img");
+    const BootPartitionInspection raw = inspectBootPartition(missing);
+    QCOMPARE(raw.support, CustomizationSupport::NotInspected);
+    QVERIFY(!raw.reason.isEmpty());
+    const BootPartitionInspection local = inspectLocalImage(missing);
+    QCOMPARE(local.support, CustomizationSupport::NotInspected);
+    QVERIFY(!local.reason.isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TstBootPartition)

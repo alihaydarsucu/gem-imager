@@ -61,7 +61,9 @@ BootPartitionInspection inspectBootPartition(const QString &rawImagePath)
     DeviceWrapperFile f;
     f.setFileName(rawImagePath);
     if (!f.open(QIODevice::ReadOnly)) {
-        result.support = CustomizationSupport::Unreadable;
+        /* Says nothing about the boot partition, and may pass (a file still
+           being copied, or held by a virus scanner): the write reports it */
+        result.support = CustomizationSupport::NotInspected;
         result.reason = f.errorString();
         return result;
     }

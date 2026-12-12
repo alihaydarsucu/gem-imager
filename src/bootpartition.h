@@ -36,7 +36,8 @@ struct BootPartitionInspection {
 
 /* Supported: partition 1 is a readable FAT holding config.ini or
    gemstone-image-rd-t3-gem-o1.cpio.gz. NotGemstone: readable, but neither, or
-   no partition table / not FAT. Unreadable: unsupported FAT type or read error. */
+   no partition table / not FAT. Unreadable: unsupported FAT type or read error.
+   NotInspected: the file cannot be opened. */
 BootPartitionInspection inspectBootPartition(const QString &rawImagePath);
 
 #endif // BOOTPARTITION_H

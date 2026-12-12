@@ -287,8 +287,11 @@
      _parentCategory = parentcategory;
      _osName = osname;
      _initFormat = (initFormat == "none") ? "" : initFormat;
-     /* Whatever an inspection still running finds is about the previous image */
+     /* Whatever an inspection still running finds is about the previous image.
+        Choosing an image again, even the same file, inspects it again: it may
+        have been rebuilt since. */
      ++_inspectionGeneration;
+     _inspectedUrl.clear();
  
      if (!_downloadLen && url.isLocalFile())
      {
