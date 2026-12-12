@@ -76,8 +76,11 @@ uint32_t DeviceWrapperFatPartition::allocateCluster()
 {
     if (_type == FAT12)
     {
-        /* Data clusters are numbered 2 .. _countOfClusters+1 */
-        for (uint32_t cluster = 2; cluster < _countOfClusters + 2; cluster++)
+        /* Data clusters are numbered 2 .. _countOfClusters+1, but never look
+           past the entries that actually fit in one FAT copy (the BPB may be
+           inconsistent) */
+        uint32_t limit = qMin(_countOfClusters + 2, _fatSize * _bytesPerSector * 2 / 3);
+        for (uint32_t cluster = 2; cluster < limit; cluster++)
         {
             if (getFAT(cluster) == 0)
             {
@@ -613,7 +616,7 @@ void DeviceWrapperFatPartition::writeDirEntryAtCurrentPos(struct dir_entry *dirE
     }
     else if (pos() > (_fat16_firstRootDirSector+_fat16_rootDirSectors)*_bytesPerSector)
     {
-        throw std::runtime_error("FAT16: ran out of root directory entry space");
+        throw std::runtime_error("FAT12/FAT16: ran out of root directory entry space");
     }
 }
 
@@ -672,7 +675,7 @@ bool DeviceWrapperFatPartition::readDir(struct dir_entry *result)
     }
     else if (pos() > (_fat16_firstRootDirSector+_fat16_rootDirSectors)*_bytesPerSector)
     {
-        throw std::runtime_error("Reached end of FAT16 root directory section, but no end-of-directory marker found");
+        throw std::runtime_error("Reached end of FAT12/FAT16 root directory section, but no end-of-directory marker found");
     }
 
     return true;
