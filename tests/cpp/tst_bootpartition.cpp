@@ -33,6 +33,9 @@ private slots:
     void truncatedCompressedImageIsNotInspected();
     void noTemporarySpaceIsNotInspected();
     void imageThatCannotBeOpenedIsNotInspected();
+    void headExtractionOutcomes();
+    void largeFirstPartitionIsNotInspected();
+    void partitionTableAtStart();
 };
 
 static FatFile file(const char *name83, const QByteArray &contents)
@@ -266,6 +269,79 @@ void TstBootPartition::imageThatCannotBeOpenedIsNotInspected()
     const BootPartitionInspection local = inspectLocalImage(missing);
     QCOMPARE(local.support, CustomizationSupport::NotInspected);
     QVERIFY(!local.reason.isEmpty());
+}
+
+// A compressed disk image whose first partition ends at about 1 GiB. Only the
+// partition table is there: extraction decides from the first 64 KiB.
+static QByteArray largeFirstPartitionDisk()
+{
+    QByteArray disk(64 * 1024, '\0');
+    const quint32 start = 2048, count = 2 * 1024 * 1024;
+    memcpy(disk.data() + 446 + 8, &start, 4);
+    memcpy(disk.data() + 446 + 12, &count, 4);
+    disk[510] = char(0x55);
+    disk[511] = char(0xAA);
+    return disk;
+}
+
+void TstBootPartition::headExtractionOutcomes()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString head = dir.filePath("head");
+    QString failure;
+
+    const QString disk = dir.filePath("disk.img.xz");
+    QVERIFY(writeXz(disk, gemstoneDisk()));
+    QCOMPARE(extractImageHead(disk, head, {}, &failure), HeadExtraction::Extracted);
+    QVERIFY(failure.isEmpty());
+
+    const QString data = dir.filePath("data.xz");
+    QVERIFY(writeXz(data, QByteArray(128 * 1024, '\0')));
+    QCOMPARE(extractImageHead(data, head, {}, &failure), HeadExtraction::NotDiskImage);
+    QVERIFY(failure.isEmpty());
+
+    const QString large = dir.filePath("large.img.xz");
+    QVERIFY(writeXz(large, largeFirstPartitionDisk()));
+    QCOMPARE(extractImageHead(large, head, {}, &failure), HeadExtraction::TooLarge);
+    QVERIFY(!failure.isEmpty());
+
+    const QString truncated = dir.filePath("truncated.img.xz");
+    QVERIFY(writeXz(truncated, gemstoneDisk(false)));
+    QCOMPARE(extractImageHead(truncated, head, {}, &failure), HeadExtraction::Failed);
+    QVERIFY(!failure.isEmpty());
+}
+
+// Beyond what is held back: not known to be Gemstone or not, so customized as before
+void TstBootPartition::largeFirstPartitionIsNotInspected()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString xz = dir.filePath("large.img.xz");
+    QVERIFY(writeXz(xz, largeFirstPartitionDisk()));
+    const BootPartitionInspection result = inspectLocalImage(xz);
+    QCOMPARE(result.support, CustomizationSupport::NotInspected);
+    QVERIFY(!result.reason.isEmpty());
+}
+
+void TstBootPartition::partitionTableAtStart()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    QString error;
+
+    QTemporaryFile raw;
+    QVERIFY(hasPartitionTable(writeTemp(raw, gemstoneDisk()), &error));
+    QVERIFY(error.isEmpty());
+
+    const QString xz = dir.filePath("disk.img.xz");
+    QVERIFY(writeXz(xz, gemstoneDisk()));
+    QVERIFY(!hasPartitionTable(xz, &error));
+    QVERIFY(error.isEmpty());
+
+    QVERIFY(!hasPartitionTable(dir.filePath("missing.img"), &error));
+    QVERIFY(!error.isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TstBootPartition)

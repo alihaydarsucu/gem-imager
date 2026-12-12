@@ -37,15 +37,26 @@ qint64 firstPartitionEnd(const char *buf, qint64 len)
     return -1;
 }
 
+bool hasPartitionTable(const QString &imagePath, QString *error)
+{
+    error->clear();
+    QFile f(imagePath);
+    if (!f.open(QIODevice::ReadOnly)) {
+        *error = f.errorString();
+        return false;
+    }
+    const QByteArray start = f.read(64 * 1024);
+    return firstPartitionEnd(start.constData(), start.size()) > 0;
+}
+
 /*
  * Decompress the start of a compressed image, up to the end of its boot
  * partition, into headPath: enough to read the boot binaries from. That is
  * 129 MiB of a Gemstone image, a few seconds' work, where the whole image
- * would be gigabytes. Returns false if it is not a compressed disk image, and
- * also when it could not be decompressed; only then is *failure set.
+ * would be gigabytes.
  */
-bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled,
-                      QString *failure)
+HeadExtraction extractImageHead(const QString &imagePath, const QString &headPath,
+                                const std::function<bool()> &isCancelled, QString *failure)
 {
     struct archive *a = archive_read_new();
     struct archive_entry *entry;
@@ -56,7 +67,7 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
     archive_read_support_format_raw(a);
 
     QFile out(headPath);
-    bool ok = false;
+    HeadExtraction outcome = HeadExtraction::Failed;
     QString why;
 #ifdef Q_OS_WIN
     /* The 8-bit API takes the ANSI code page, which cannot hold every path */
@@ -95,9 +106,12 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
                 start += buf.left(qMin<qint64>(n, tableSize - start.size()));
             if (!headEnd && (start.size() >= tableSize || n == 0)) {
                 const qint64 partEnd = firstPartitionEnd(start.constData(), start.size());
-                if (partEnd <= 0)
-                    break;   /* not a disk image: no failure */
+                if (partEnd <= 0) {
+                    outcome = HeadExtraction::NotDiskImage;
+                    break;
+                }
                 if (partEnd > kMaxHeadSize) {
+                    outcome = HeadExtraction::TooLarge;
                     why = QStringLiteral("its first partition ends beyond %1 MB").arg(kMaxHeadSize / (1024 * 1024));
                     break;
                 }
@@ -105,7 +119,7 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
                 headEnd = ((partEnd + 4095) & ~4095LL) + 4096;
             }
             if (headEnd && written >= headEnd) {
-                ok = true;
+                outcome = HeadExtraction::Extracted;
                 break;
             }
             if (n == 0) {
@@ -118,7 +132,7 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
     archive_read_free(a);
     if (failure)
         *failure = why;
-    return ok;
+    return outcome;
 }
 
 /*
@@ -132,7 +146,8 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
  *    into something that is not a disk image, the answer from step 1 stands.
  *
  * When the inspection itself cannot be done - the file cannot be read again,
- * no temporary file, or decompressing fails - the answer is NotInspected,
+ * no temporary file, decompressing fails, or partition 1 is larger than is
+ * held back (kMaxHeadSize) - the answer is NotInspected,
  * never NotGemstone: that would drop customization for want of disk space.
  */
 BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::function<bool()> &isCancelled)
@@ -146,12 +161,11 @@ BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::f
         return BootPartitionInspection{CustomizationSupport::NotInspected, reason};
     };
 
-    QFile f(imagePath);
-    if (!f.open(QIODevice::ReadOnly))
-        return notInspected(f.errorString());
-    const QByteArray start = f.read(64 * 1024);
-    f.close();
-    if (firstPartitionEnd(start.constData(), start.size()) > 0)
+    QString error;
+    const bool uncompressedDisk = hasPartitionTable(imagePath, &error);
+    if (!error.isEmpty())
+        return notInspected(error);
+    if (uncompressedDisk)
         return raw;
 
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
@@ -162,7 +176,14 @@ BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::f
         return notInspected(head.errorString());
     head.close();
     QString failure;
-    if (!extractImageHead(imagePath, head.fileName(), isCancelled, &failure))
-        return failure.isEmpty() ? raw : notInspected(failure);
-    return inspectBootPartition(head.fileName());
+    switch (extractImageHead(imagePath, head.fileName(), isCancelled, &failure)) {
+    case HeadExtraction::Extracted:
+        return inspectBootPartition(head.fileName());
+    case HeadExtraction::NotDiskImage:
+        return raw;
+    case HeadExtraction::TooLarge:
+    case HeadExtraction::Failed:
+        break;
+    }
+    return notInspected(failure);
 }

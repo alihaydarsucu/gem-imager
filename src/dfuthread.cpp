@@ -1049,8 +1049,16 @@ bool DfuThread::takeBootloaderFromImage()
     const QStringList names = {"tiboot3.bin", "tispl.bin", "u-boot.img"};
     BootBinaries boot = readBootBinaries(url.toLocalFile());
     if (boot.result == BootBinariesResult::Absent) {
-        /* A compressed image: read them from its decompressed start instead */
         const QString firstReason = boot.reason;
+        /* An uncompressed disk image: what was read from it is the answer.
+           A file that cannot be read is reported by the extraction below. */
+        QString error;
+        if (hasPartitionTable(url.toLocalFile(), &error)) {
+            qDebug() << "No bootloader taken from the image:" << firstReason;
+            return false;
+        }
+
+        /* A compressed image: read them from its decompressed start instead */
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
         QDir().mkpath(dir);
         QTemporaryFile tmp(dir + QDir::separator() + "dfu_head_XXXXXX");
@@ -1064,17 +1072,24 @@ bool DfuThread::takeBootloaderFromImage()
         QElapsedTimer timer;
         timer.start();
         QString failure;
-        if (!extractImageHead(url.toLocalFile(), tmp.fileName(), [this] { return _cancelled; }, &failure)) {
-            if (failure.isEmpty() || _cancelled) {
-                qDebug() << "No bootloader taken from the image:" << firstReason
-                         << "and it is not a compressed disk image either";
-                return false;
-            }
+        const HeadExtraction head = extractImageHead(url.toLocalFile(), tmp.fileName(),
+                                                     [this] { return _cancelled; }, &failure);
+        if (head == HeadExtraction::NotDiskImage || _cancelled) {
+            qDebug() << "No bootloader taken from the image:" << firstReason
+                     << "and it is not a compressed disk image either";
+            return false;
+        }
+        if (head == HeadExtraction::TooLarge) {
+            /* A limit of ours, not a fault of the image: as before there was one */
+            qDebug() << "No bootloader taken from the compressed image:" << failure;
+            return false;
+        }
+        if (head == HeadExtraction::Failed) {
             /* A compressed disk image whose start could not be decompressed:
                do not quietly switch to another bootloader than its own */
             qDebug() << "The compressed image's boot partition cannot be read:" << failure;
             _bootloaderUnreadable = true;
-            _bootloaderError = failure;
+            _bootloaderError = failure.isEmpty() ? tr("unknown error") : failure;
             return false;
         }
         boot = readBootBinaries(tmp.fileName());

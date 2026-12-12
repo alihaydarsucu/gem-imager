@@ -28,10 +28,21 @@ extern const qint64 kMaxHeadSize; // 512 MiB
  */
 qint64 firstPartitionEnd(const char *buf, qint64 len);
 
-// Decompresses imagePath up to the end of partition 1 into headPath. False if not a compressed disk image or cancelled.
-// failure, if given, is left empty when it is not a compressed disk image and says why otherwise.
-bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled = {},
-                      QString *failure = nullptr);
+/* Whether the file starts with a partition table: an uncompressed disk image.
+   False with error set if it cannot be read. */
+bool hasPartitionTable(const QString &imagePath, QString *error);
+
+/* Extracted: headPath holds the image up to the end of partition 1.
+   NotDiskImage: it decompresses into something without a partition table.
+   TooLarge: partition 1 ends beyond kMaxHeadSize, a limit of this code and
+   not a fault of the image. Failed: it could not be read or decompressed,
+   or was cancelled. failure, if given, says why for TooLarge and Failed and
+   is left empty otherwise. */
+enum class HeadExtraction { Extracted, NotDiskImage, TooLarge, Failed };
+
+// Decompresses imagePath up to the end of partition 1 into headPath.
+HeadExtraction extractImageHead(const QString &imagePath, const QString &headPath,
+                                const std::function<bool()> &isCancelled = {}, QString *failure = nullptr);
 
 // Inspection of a local image, raw or compressed (tries raw first, then a temporary extracted head in CacheLocation).
 // NotInspected (with the reason) when the inspection itself fails, e.g. no room for the temporary head.
