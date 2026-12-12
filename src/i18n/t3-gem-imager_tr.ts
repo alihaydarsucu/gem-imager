@@ -820,7 +820,7 @@
     <message>
         <location filename="../OptionsPopup.qml" line="765"/>
         <source>WRITE WITHOUT CUSTOMIZATION</source>
-        <translation>ÖZELLEŞTİRMESİZ YAZ</translation>
+        <translation>ÖZELLEŞTİRMEDEN YAZ</translation>
     </message>
     <message>
         <location filename="../OptionsPopup.qml" line="774"/>
