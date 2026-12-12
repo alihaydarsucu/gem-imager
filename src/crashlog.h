@@ -33,6 +33,9 @@ namespace CrashLog
     /* Records that the session ended through a normal return from main(). */
     void markCleanExit(int exitCode);
 
+    /* Masks passwords, keys and password hashes in a log message. */
+    QString redactSecrets(const QString &msg);
+
     QString logDirectory();
     QString logFilePath();
 }

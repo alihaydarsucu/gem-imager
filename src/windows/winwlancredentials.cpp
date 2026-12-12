@@ -119,7 +119,6 @@ WinWlanCredentials::WinWlanCredentials()
                                           NULL, &xmlstr, &flags, &access)) == ERROR_SUCCESS && xmlstr)
                         {
                             QString xml = QString::fromWCharArray(xmlstr);
-                            qDebug() << "XML wlan profile:" << xml;
                             QRegularExpression rx("<keyMaterial>(.+)</keyMaterial>");
                             QRegularExpressionMatch match = rx.match(xml);
 
