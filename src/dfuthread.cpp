@@ -858,6 +858,7 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
     // Bootloader stages are cheap to redo; the multi-minute image stream gets one retry
     const int maxAttempts = resetAfter ? 3 : 2;
     QString lastError;
+    bool deviceNeverFound = false;   /* the alt-setting was not offered on any attempt */
 
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
         if (_cancelled)
@@ -871,10 +872,12 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
         if (!resetAfter)
             connect(dfu, &DfuWrapper::streamProgress, this, &DfuThread::onStreamProgress);
 
+        bool found = false;
         bool ok = dfu->initialize()
-               && dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID, altSetting)
+               && (found = dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID, altSetting))
                && (resetAfter ? dfu->downloadFile(filePath, true)
                               : dfu->downloadFileStreaming(filePath));
+        deviceNeverFound = !found && (attempt == 1 || deviceNeverFound);
 
         bool cancelled = dfu->isCancelled();
         lastError = dfu->lastError();
@@ -900,11 +903,12 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
        stages), and then power cycling is the wrong advice. */
     const QString driverHint = DfuDriver::missingDriverHint(DfuWrapper::TI_VENDOR_ID,
                                                             DfuWrapper::TI_PRODUCT_ID);
-    if (_bootloaderFromImage && altSetting == QLatin1String(DfuWrapper::ALT_RAWEMMC))
-        emit error(imageBootloaderNoDfuMessage());
-    else if (!driverHint.isEmpty())
+    if (!driverHint.isEmpty())
         emit error(tr("DFU transfer failed while sending %1: %2<br><br>%3")
                    .arg(altSetting, lastError, driverHint));
+    else if (_bootloaderFromImage && deviceNeverFound
+             && altSetting == QLatin1String(DfuWrapper::ALT_RAWEMMC))
+        emit error(imageBootloaderNoDfuMessage());
     else
         emit error(tr("DFU transfer failed while sending %1: %2<br><br>"
                       "Power off the board, set the boot switches to DFU mode again, "
