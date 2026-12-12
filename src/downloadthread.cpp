@@ -915,7 +915,7 @@ void DownloadThread::setImageCustomization(const QByteArray &config, const QByte
     _destination = destination;
 }
 
-bool DownloadThread::_customizeImage()
+bool DownloadThread::_customizeImage(const QString &failureText)
 {
     emit preparationStatusUpdate(tr("Customizing image"));
 
@@ -1032,8 +1032,9 @@ bool DownloadThread::_customizeImage()
     }
     catch (std::runtime_error &err)
     {
-        /* DfuThread customizes the head it holds back through here as well */
-        emit error(tr("The image was written, but customizing it failed (%1). Its partition table has not been written, so the device will not start.<br><br>Write the image again without customization.").arg(QString::fromUtf8(err.what())));
+        const QString text = !failureText.isEmpty() ? failureText
+            : tr("The image was written, but customizing it failed (%1). Its partition table has not been written, so the device will not start.<br><br>Write the image again without customization.");
+        emit error(text.arg(QString::fromUtf8(err.what())));
         return false;
     }
 

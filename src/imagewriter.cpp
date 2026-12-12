@@ -992,7 +992,8 @@ bool ImageWriter::decideCustomization(bool &customize)
     if (_inspectedUrl != _src)
     {
         _sourceInspection = inspectLocalImage(_src.toLocalFile());
-        _inspectedUrl = _src;
+        /* An inspection that could not be done is tried again next time */
+        _inspectedUrl = _sourceInspection.support == CustomizationSupport::NotInspected ? QUrl() : _src;
     }
 
     if (_sourceInspection.support == CustomizationSupport::Unreadable)
@@ -1008,6 +1009,9 @@ bool ImageWriter::decideCustomization(bool &customize)
         qDebug() << "Not a Gemstone image, writing it without customization:" << _sourceInspection.reason;
         customize = false;
     }
+    /* Not known either way: customize, as before there was an inspection */
+    if (_sourceInspection.support == CustomizationSupport::NotInspected)
+        qDebug() << "Customizing an image whose boot partition was not inspected:" << _sourceInspection.reason;
     return true;
 }
 

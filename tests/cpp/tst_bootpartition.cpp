@@ -24,6 +24,9 @@ private slots:
     void partitionNotFat();
     void compressedHeadIsInspected();
     void uncompressedImageIsInspectedAsItIs();
+    void compressedNonDiskImageFallsBack();
+    void truncatedCompressedImageIsNotInspected();
+    void noTemporarySpaceIsNotInspected();
 };
 
 static FatFile file(const char *name83, const QByteArray &contents)
@@ -165,14 +168,23 @@ static bool writeXz(const QString &path, const QByteArray &bytes)
     return ok;
 }
 
+// A Gemstone disk. In a real image more partitions follow the boot partition,
+// and the head is cut one 4 KiB block past its end, so by default there is
+// something there.
+static QByteArray gemstoneDisk(bool morePartitions = true)
+{
+    QList<FatFile> files = bootFiles();
+    files.append(file("CONFIG  INI", "[all]\n"));
+    QByteArray disk = makeFatDisk(FatKind::Fat16, files, {}, true);
+    if (morePartitions)
+        disk += QByteArray(1024 * 1024, '\0');
+    return disk;
+}
+
 void TstBootPartition::compressedHeadIsInspected()
 {
     QStandardPaths::setTestModeEnabled(true);
-    QList<FatFile> files = bootFiles();
-    files.append(file("CONFIG  INI", "[all]\n"));
-    // In a real image more partitions follow the boot partition, and the head
-    // is cut one 4 KiB block past its end, so there has to be something there.
-    const QByteArray disk = makeFatDisk(FatKind::Fat16, files, {}, true) + QByteArray(1024 * 1024, '\0');
+    const QByteArray disk = gemstoneDisk();
     QTemporaryDir dir;
     QVERIFY(dir.isValid());
     const QString xz = dir.filePath("disk.img.xz");
@@ -187,6 +199,53 @@ void TstBootPartition::uncompressedImageIsInspectedAsItIs()
     QTemporaryFile tmp;
     const QString path = writeTemp(tmp, makeFatDisk(FatKind::Fat16, bootFiles()));
     QCOMPARE(inspectLocalImage(path).support, CustomizationSupport::NotGemstone);
+}
+
+// Only "this is not a compressed disk image" falls back to the raw answer
+void TstBootPartition::compressedNonDiskImageFallsBack()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString xz = dir.filePath("data.xz");
+    QVERIFY(writeXz(xz, QByteArray(128 * 1024, '\0')));
+    QCOMPARE(inspectLocalImage(xz).support, CustomizationSupport::NotGemstone);
+}
+
+// A disk image that cannot be decompressed far enough is not "not Gemstone"
+void TstBootPartition::truncatedCompressedImageIsNotInspected()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString xz = dir.filePath("disk.img.xz");
+    QVERIFY(writeXz(xz, gemstoneDisk(false)));
+    const BootPartitionInspection result = inspectLocalImage(xz);
+    QCOMPARE(result.support, CustomizationSupport::NotInspected);
+    QVERIFY(!result.reason.isEmpty());
+}
+
+// No room for the temporary head: CacheLocation lies under a regular file
+void TstBootPartition::noTemporarySpaceIsNotInspected()
+{
+    QStandardPaths::setTestModeEnabled(true);
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString xz = dir.filePath("disk.img.xz");
+    QVERIFY(writeXz(xz, gemstoneDisk()));
+    const QString notADir = dir.filePath("home");
+    QFile f(notADir);
+    QVERIFY(f.open(QIODevice::WriteOnly));
+    f.close();
+
+    const QByteArray home = qgetenv("HOME");
+    qputenv("HOME", QFile::encodeName(notADir));
+    const BootPartitionInspection result = inspectLocalImage(xz);
+    qputenv("HOME", home);
+    QVERIFY2(QStandardPaths::writableLocation(QStandardPaths::CacheLocation).startsWith(QDir::homePath()),
+             "CacheLocation is expected under HOME in test mode");
+    QCOMPARE(result.support, CustomizationSupport::NotInspected);
+    QVERIFY(!result.reason.isEmpty());
 }
 
 QTEST_APPLESS_MAIN(TstBootPartition)

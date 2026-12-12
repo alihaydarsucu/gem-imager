@@ -158,7 +158,9 @@ protected:
     qint64 _sectorsWritten();
     void _closeFiles();
     QByteArray _fileGetContentsTrimmed(const QString &filename);
-    bool _customizeImage();
+    /* failureText, with %1 for the error, replaces the message for a write
+       where nothing has reached the device yet */
+    bool _customizeImage(const QString &failureText = {});
 
     /*
      * libcurl callbacks

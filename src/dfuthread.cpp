@@ -185,8 +185,10 @@ bool DfuThread::customizeAndSendHead()
 {
     _headPending = false;
 
-    /* _customizeImage() reports its own errors */
-    const bool customized = _customizeImage();
+    /* _customizeImage() reports its own errors. Nothing has been sent yet:
+       the head starts at the first byte of the image. */
+    const bool customized = _customizeImage(
+        tr("Customizing the image failed (%1). Nothing was written to the eMMC.<br><br>Write the image again without customization."));
     _file.close();
     if (!customized) {
         _streamFailed = true;
@@ -492,7 +494,8 @@ void DfuThread::runWrite()
             emit error(tr("Failed to reopen image for customization: %1").arg(_file.errorString()));
             return;
         }
-        if (!_customizeImage()) return;
+        /* before anything is sent to the board */
+        if (!_customizeImage(tr("Customizing the image failed (%1). Nothing was written to the eMMC.<br><br>Write the image again without customization."))) return;
         _file.close();
     }
     if (_cancelled) { emit error(tr("Cancelled")); return; }

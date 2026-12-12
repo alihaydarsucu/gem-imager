@@ -36,9 +36,11 @@ qint64 firstPartitionEnd(const char *buf, qint64 len)
  * Decompress the start of a compressed image, up to the end of its boot
  * partition, into headPath: enough to read the boot binaries from. That is
  * 129 MiB of a Gemstone image, a few seconds' work, where the whole image
- * would be gigabytes. Returns false if it is not a compressed disk image.
+ * would be gigabytes. Returns false if it is not a compressed disk image, and
+ * also when it could not be decompressed; only then is *failure set.
  */
-bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled)
+bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled,
+                      QString *failure)
 {
     struct archive *a = archive_read_new();
     struct archive_entry *entry;
@@ -50,34 +52,50 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
 
     QFile out(headPath);
     bool ok = false;
+    QString why;
 #ifdef Q_OS_WIN
     /* The 8-bit API takes the ANSI code page, which cannot hold every path */
     const std::wstring fn = QDir::toNativeSeparators(imagePath).toStdWString();
-    if (archive_read_open_filename_w(a, fn.c_str(), 1024 * 1024) == ARCHIVE_OK
+    if (archive_read_open_filename_w(a, fn.c_str(), 1024 * 1024) != ARCHIVE_OK
 #else
     const QByteArray fn = QFile::encodeName(imagePath);
-    if (archive_read_open_filename(a, fn.constData(), 1024 * 1024) == ARCHIVE_OK
+    if (archive_read_open_filename(a, fn.constData(), 1024 * 1024) != ARCHIVE_OK
 #endif
-        && archive_read_next_header(a, &entry) == ARCHIVE_OK
-        && out.open(QIODevice::WriteOnly)) {
+        || archive_read_next_header(a, &entry) != ARCHIVE_OK) {
+        why = QString::fromUtf8(archive_error_string(a));
+    } else if (!out.open(QIODevice::WriteOnly)) {
+        why = out.errorString();
+    } else {
         QByteArray buf(IMAGEWRITER_BLOCKSIZE, Qt::Uninitialized);
         /* The partition table, MBR or GPT with its entries, is in here */
         QByteArray start;
         const qint64 tableSize = 64 * 1024;
         qint64 written = 0, headEnd = 0;
-        while (!(isCancelled && isCancelled())) {
+        for (;;) {
+            if (isCancelled && isCancelled()) {
+                why = QStringLiteral("cancelled");
+                break;
+            }
             const la_ssize_t n = archive_read_data(a, buf.data(), buf.size());
-            if (n <= 0)
+            if (n < 0) {
+                why = QString::fromUtf8(archive_error_string(a));
                 break;
-            if (out.write(buf.constData(), n) != n)
+            }
+            if (n > 0 && out.write(buf.constData(), n) != n) {
+                why = out.errorString();
                 break;
+            }
             written += n;
             if (!headEnd && start.size() < tableSize)
                 start += buf.left(qMin<qint64>(n, tableSize - start.size()));
-            if (!headEnd && start.size() >= tableSize) {
+            if (!headEnd && (start.size() >= tableSize || n == 0)) {
                 const qint64 partEnd = firstPartitionEnd(start.constData(), start.size());
-                if (partEnd <= 0 || partEnd > kMaxHeadSize)
+                if (partEnd <= 0)
+                    break;   /* not a disk image: no failure */
+                if (partEnd > kMaxHeadSize) {
+                    why = QStringLiteral("its first partition ends beyond %1 MB").arg(kMaxHeadSize / (1024 * 1024));
                     break;
+                }
                 /* DeviceWrapper reads whole 4 KiB blocks, possibly one past the end */
                 headEnd = ((partEnd + 4095) & ~4095LL) + 4096;
             }
@@ -85,10 +103,16 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
                 ok = true;
                 break;
             }
+            if (n == 0) {
+                why = QStringLiteral("the image ends before its first partition does");
+                break;
+            }
         }
     }
     out.close();
     archive_read_free(a);
+    if (failure)
+        *failure = why;
     return ok;
 }
 
@@ -99,8 +123,12 @@ bool extractImageHead(const QString &imagePath, const QString &headPath, const s
  *    uncompressed disk image whose partition 1 is not a Gemstone boot
  *    partition (or not FAT). That is the answer too.
  * 3. No partition table: it may be compressed. Decompress its head into a
- *    temporary file in CacheLocation and inspect that. If it does not
- *    decompress into a disk image, the answer from step 1 stands.
+ *    temporary file in CacheLocation and inspect that. If it decompresses
+ *    into something that is not a disk image, the answer from step 1 stands.
+ *
+ * When the inspection itself cannot be done - the file cannot be read again,
+ * no temporary file, or decompressing fails - the answer is NotInspected,
+ * never NotGemstone: that would drop customization for want of disk space.
  */
 BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::function<bool()> &isCancelled)
 {
@@ -108,9 +136,14 @@ BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::f
     if (raw.support != CustomizationSupport::NotGemstone)
         return raw;
 
+    const auto notInspected = [](const QString &reason) {
+        qDebug() << "Could not inspect the image:" << reason;
+        return BootPartitionInspection{CustomizationSupport::NotInspected, reason};
+    };
+
     QFile f(imagePath);
     if (!f.open(QIODevice::ReadOnly))
-        return raw;
+        return notInspected(f.errorString());
     const QByteArray start = f.read(64 * 1024);
     f.close();
     if (firstPartitionEnd(start.constData(), start.size()) > 0)
@@ -120,12 +153,11 @@ BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::f
     QDir().mkpath(dir);
     /* The name DfuThread::removeLeftoverTempFiles() cleans up after a crash */
     QTemporaryFile head(dir + QDir::separator() + "dfu_head_XXXXXX");
-    if (!head.open()) {
-        qDebug() << "Cannot inspect the compressed image: no temporary file:" << head.errorString();
-        return raw;
-    }
+    if (!head.open())
+        return notInspected(head.errorString());
     head.close();
-    if (!extractImageHead(imagePath, head.fileName(), isCancelled))
-        return raw;
+    QString failure;
+    if (!extractImageHead(imagePath, head.fileName(), isCancelled, &failure))
+        return failure.isEmpty() ? raw : notInspected(failure);
     return inspectBootPartition(head.fileName());
 }

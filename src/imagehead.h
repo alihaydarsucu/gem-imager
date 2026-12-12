@@ -24,9 +24,12 @@ extern const qint64 kMaxHeadSize; // 512 MiB
 qint64 firstPartitionEnd(const char *buf, qint64 len);
 
 // Decompresses imagePath up to the end of partition 1 into headPath. False if not a compressed disk image or cancelled.
-bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled = {});
+// failure, if given, is left empty when it is not a compressed disk image and says why otherwise.
+bool extractImageHead(const QString &imagePath, const QString &headPath, const std::function<bool()> &isCancelled = {},
+                      QString *failure = nullptr);
 
 // Inspection of a local image, raw or compressed (tries raw first, then a temporary extracted head in CacheLocation).
+// NotInspected (with the reason) when the inspection itself fails, e.g. no room for the temporary head.
 BootPartitionInspection inspectLocalImage(const QString &imagePath, const std::function<bool()> &isCancelled = {});
 
 #endif // IMAGEHEAD_H
