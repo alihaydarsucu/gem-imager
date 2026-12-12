@@ -368,7 +368,7 @@ bool DeviceWrapperFatPartition::getDirEntry(const QString &longFilename, struct 
     openDir();
     while (readDir(entry))
     {
-        if (entry->DIR_Attr & ATTR_LONG_NAME)
+        if ((entry->DIR_Attr & ATTR_LONG_NAME_MASK) == ATTR_LONG_NAME)
         {
             struct longfn_entry *l = (struct longfn_entry *) entry;
             /* A part can have 13 UTF-16 characters */
@@ -379,6 +379,11 @@ bool DeviceWrapperFatPartition::getDirEntry(const QString &longFilename, struct 
             memcpy(lnamePartStr+22, l->LDIR_Name3, 4);
             QString lnamePart( (QChar *) lnamePartStr, 13);
             filenameRead = lnamePart + filenameRead;
+        }
+        else if (entry->DIR_Attr & ATTR_VOLUME_ID)
+        {
+            /* Volume label: not a file, and not part of a long name */
+            filenameRead.clear();
         }
         else
         {
@@ -492,7 +497,7 @@ bool DeviceWrapperFatPartition::dirNameExists(const QByteArray dirname)
     openDir();
     while (readDir(&entry))
     {
-        if (!(entry.DIR_Attr & ATTR_LONG_NAME)
+        if (((entry.DIR_Attr & ATTR_LONG_NAME_MASK) != ATTR_LONG_NAME)
                 && dirname == QByteArray((char *) entry.DIR_Name, sizeof(entry.DIR_Name)))
         {
             return true;
@@ -512,7 +517,7 @@ void DeviceWrapperFatPartition::updateDirEntry(struct dir_entry *dirEntry)
     while (readDir(&iterEntry))
     {
         /* Look for existing entry with same short filename */
-        if (!(iterEntry.DIR_Attr & ATTR_LONG_NAME)
+        if (((iterEntry.DIR_Attr & ATTR_LONG_NAME_MASK) != ATTR_LONG_NAME)
                 && memcmp(dirEntry->DIR_Name, iterEntry.DIR_Name, sizeof(iterEntry.DIR_Name)) == 0)
         {
             /* seek() back and write out new entry */

@@ -22,3 +22,9 @@ function(gem_add_test name)
 endfunction()
 
 gem_add_test(tst_redact tst_redact.cpp ../../src/crashlog.cpp)
+
+gem_add_test(tst_fat tst_fat.cpp fatimage.cpp fatimage.h
+    ../../src/devicewrapper.cpp ../../src/devicewrapper.h
+    ../../src/devicewrapperblockcacheentry.cpp ../../src/devicewrapperblockcacheentry.h
+    ../../src/devicewrapperpartition.cpp ../../src/devicewrapperpartition.h
+    ../../src/devicewrapperfatpartition.cpp ../../src/devicewrapperfatpartition.h)
