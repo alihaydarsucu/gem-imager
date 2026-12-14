@@ -344,9 +344,21 @@ jobs:
             echo "notarize=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Qt and curl use OpenSSL on macOS (SecureTransport stops at TLS 1.2).
+      # The universal build takes minutes, so keep it until the script changes.
+      - name: Cache OpenSSL
+        id: openssl-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/openssl-universal
+          key: openssl-universal-${{ runner.os }}-${{ hashFiles('src/mac/build-openssl.sh') }}
+      - name: Build OpenSSL
+        if: steps.openssl-cache.outputs.cache-hit != 'true'
+        run: src/mac/build-openssl.sh "$RUNNER_TEMP/openssl-universal"
+
       - name: Configure
         run: |
-          EXTRA=()
+          EXTRA=(-DIMAGER_OPENSSL_ROOT:PATH="$RUNNER_TEMP/openssl-universal")
           if [ "${{ steps.signing.outputs.sign }}" = "true" ]; then
             EXTRA+=(-DIMAGER_SIGNED_APP:BOOL=ON)
             EXTRA+=(-DIMAGER_SIGNING_IDENTITY:STRING="$MACOS_SIGNING_IDENTITY")
@@ -362,6 +374,25 @@ jobs:
             "${EXTRA[@]}"
       - name: Build
         run: cmake --build "$GITHUB_WORKSPACE/build" --parallel
+      - name: Check TLS libraries in the bundle
+        run: |
+          set -euo pipefail
+          APP="$GITHUB_WORKSPACE/build/T3GemstoneImager.app"
+          # Without these Qt silently falls back to SecureTransport (TLS 1.2)
+          for lib in libssl.3.dylib libcrypto.3.dylib; do
+            archs=" $(lipo -archs "$APP/Contents/Frameworks/$lib") "
+            if [[ "$archs" != *" arm64 "* || "$archs" != *" x86_64 "* ]]; then
+              echo "::error::$lib is not universal (has:$archs)"
+              exit 1
+            fi
+          done
+          test -f "$APP/Contents/PlugIns/tls/libqopensslbackend.dylib"
+          # Every OpenSSL reference must resolve inside the bundle
+          if otool -L "$APP/Contents/MacOS/t3-gem-imager" "$APP/Contents/Frameworks/libssl.3.dylib" \
+              | grep -E '^[[:space:]]+[^[:space:]]*lib(ssl|crypto)\.3\.dylib' | grep -v '@'; then
+            echo "::error::OpenSSL is linked by an absolute path outside the bundle"
+            exit 1
+          fi
       - name: Get project version
         id: getversion
         run: |
@@ -398,7 +429,11 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dv --verbose=4 "$APP" 2>&1 | grep -E 'Format|Authority|TeamIdentifier|Timestamp|flags'
           # One universal DMG serves both Apple silicon and Intel Macs
-          lipo "$APP/Contents/MacOS/t3-gem-imager" -verify_arch arm64 x86_64
+          archs=" $(lipo -archs "$APP/Contents/MacOS/t3-gem-imager") "
+          if [[ "$archs" != *" arm64 "* || "$archs" != *" x86_64 "* ]]; then
+            echo "::error::t3-gem-imager is not universal (has:$archs)"
+            exit 1
+          fi
           codesign --verify --verbose=2 "$DMG"
           if [ "${{ steps.signing.outputs.notarize }}" = "true" ]; then
             # Gatekeeper's own verdict; only meaningful once notarized

@@ -22,6 +22,7 @@
 #include <QLocale>
 #include <QScreen>
 #include <QSettings>
+#include <QSslSocket>
 #include <QFont>
 #include <QFontDatabase>
 #ifdef QT_NO_WIDGETS
@@ -224,6 +225,9 @@ int main(int argc, char *argv[])
        in the .desktop file named after the app id, which otherwise is the
        executable name and matches none, so a generic icon was shown. */
     app.setDesktopFileName("org.t3gemstone.t3-gem-imager");
+    /* The macOS build ships OpenSSL in the bundle; if Qt cannot load it, it
+       falls back to SecureTransport, which cannot do TLS 1.3 */
+    qDebug() << "TLS backend:" << QSslSocket::activeBackend() << QSslSocket::sslLibraryVersionString();
     ImageWriter imageWriter;
     NetworkAccessManagerFactory namf;
     QQmlApplicationEngine engine;
