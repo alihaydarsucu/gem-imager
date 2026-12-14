@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QMap>
 #include <QFile>
+#include <stdexcept>
 
 class DeviceWrapperBlockCacheEntry;
 class DeviceWrapperFatPartition;
@@ -23,6 +24,8 @@ typedef MacFile DeviceWrapperFile;
 typedef QFile DeviceWrapperFile;
 #endif
 
+/* The image has no usable partition table, or no such partition */
+struct NoPartitionError : std::runtime_error { using std::runtime_error::runtime_error; };
 
 class DeviceWrapper : public QObject
 {

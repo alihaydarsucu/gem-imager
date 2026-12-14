@@ -10,6 +10,10 @@
 #include <QObject>
 #include <QDate>
 #include <QTime>
+#include <stdexcept>
+
+struct NoFatFileSystemError : std::runtime_error { using std::runtime_error::runtime_error; };
+struct FatUnsupportedError : std::runtime_error { using std::runtime_error::runtime_error; };
 
 enum fatType { FAT12, FAT16, FAT32, EXFAT };
 struct dir_entry;
@@ -26,7 +30,7 @@ public:
 
 protected:
     enum fatType _type;
-    uint32_t _firstFatStartOffset, _fatSize, _bytesPerCluster, _clusterOffset;
+    uint32_t _firstFatStartOffset, _fatSize, _bytesPerCluster, _clusterOffset, _countOfClusters;
     uint32_t _fat16_rootDirSectors, _fat16_firstRootDirSector;
     uint32_t _fat32_firstRootDirCluster, _fat32_currentRootDirCluster;
     uint16_t _bytesPerSector, _fat32_fsinfoSector;
@@ -34,6 +38,7 @@ protected:
     QList<uint32_t> _currentDirClusters;
 
     QList<uint32_t> getClusterChain(uint32_t firstCluster);
+    void setFAT12(uint16_t cluster, uint16_t value);
     void setFAT16(uint16_t cluster, uint16_t value);
     void setFAT32(uint32_t cluster, uint32_t value);
     void setFAT(uint32_t cluster, uint32_t value);

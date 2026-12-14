@@ -175,9 +175,13 @@ DeviceWrapperFatPartition *DeviceWrapper::fatPartition(int nr)
     {
         qDebug() << "Using GPT partition table";
         if (nr > gpt.NumberOfPartitionEntries)
-            throw std::runtime_error("Partition does not exist");
+            throw NoPartitionError("Partition does not exist");
 
         pread((char *) &gptpart, sizeof(gptpart), gpt.PartitionEntryLBA*512 + gpt.SizeOfPartitionEntry*(nr-1));
+
+        /* An unused entry has a zero start; reading from there would give the protective MBR */
+        if (!gptpart.StartingLBA || !gptpart.EndingLBA)
+            throw NoPartitionError("Partition does not exist");
 
         return new DeviceWrapperFatPartition(this, gptpart.StartingLBA*512, (gptpart.EndingLBA-gptpart.StartingLBA+1)*512, this);
     }
@@ -187,10 +191,10 @@ DeviceWrapperFatPartition *DeviceWrapper::fatPartition(int nr)
     pread((char *) &mbr, sizeof(mbr), 0);
 
     if (mbr.signature[0] != 0x55 || mbr.signature[1] != 0xAA)
-        throw std::runtime_error("MBR does not have valid signature");
+        throw NoPartitionError("MBR does not have valid signature");
 
     if (!mbr.part[nr-1].starting_sector || !mbr.part[nr-1].nr_of_sectors)
-        throw std::runtime_error("Partition does not exist");
+        throw NoPartitionError("Partition does not exist");
 
     return new DeviceWrapperFatPartition(this, mbr.part[nr-1].starting_sector*512, mbr.part[nr-1].nr_of_sectors*512, this);
 }
