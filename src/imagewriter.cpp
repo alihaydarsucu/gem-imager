@@ -17,6 +17,7 @@
  #include "wlancredentials.h"
  #include "writeinplacethread.h"
  #include "dfuthread.h"
+ #include "imagehead.h"
  #include <archive.h>
  #include <archive_entry.h>
  #include <lzma.h>
@@ -42,6 +43,7 @@
  #include <QVersionNumber>
  #include <QtNetwork>
  #include <QSerialPortInfo>
+ #include <QThread>
  #ifndef QT_NO_WIDGETS
  #include <QFileDialog>
  #include <QApplication>
@@ -243,6 +245,15 @@
  
  ImageWriter::~ImageWriter()
  {
+     /* Cancel any inspection still running: a QThread must not be destroyed
+        while it runs, and the workers use this object */
+     ++_inspectionGeneration;
+     for (QThread *thread : std::as_const(_inspectionThreads))
+     {
+         thread->wait();
+         delete thread;
+     }
+
      if (_trans)
      {
          QCoreApplication::removeTranslator(_trans);
@@ -276,6 +287,11 @@
      _parentCategory = parentcategory;
      _osName = osname;
      _initFormat = (initFormat == "none") ? "" : initFormat;
+     /* Whatever an inspection still running finds is about the previous image.
+        Choosing an image again, even the same file, inspects it again: it may
+        have been rebuilt since. */
+     ++_inspectionGeneration;
+     _inspectedUrl.clear();
  
      if (!_downloadLen && url.isLocalFile())
      {
@@ -325,6 +341,10 @@ void ImageWriter::setBootloaderHashes(const QByteArray &tiboot3Hash, const QByte
          dft->start();
          return;
      }
+ 
+     bool customize;
+     if (!decideCustomization(customize))
+         return;
  
      QByteArray urlstr = _src.toString(_src.FullyEncoded).toLatin1();
      QString lowercaseurl = urlstr.toLower();
@@ -435,7 +455,7 @@ void ImageWriter::setBootloaderHashes(const QByteArray &tiboot3Hash, const QByte
      connect(_thread, SIGNAL(preparationStatusUpdate(QString)), SLOT(onPreparationStatusUpdate(QString)));
      _thread->setVerifyEnabled(_verifyEnabled);
      _thread->setUserAgent(QString("Mozilla/5.0 t3-gem-imager/%1").arg(constantVersion()).toUtf8());
-     _thread->setImageCustomization(_config, _cmdline, _firstrun, _cloudinit, _cloudinitNetwork, _geminit, _initFormat, _dst.toLatin1());
+     passCustomizationTo(_thread, customize);
  
      if (!_expectedHash.isEmpty() && _cachedFileHash != _expectedHash && _cachingEnabled)
      {
@@ -921,6 +941,10 @@ void ImageWriter::startDfu()
         return;
     }
 
+    bool customize;
+    if (!decideCustomization(customize))
+        return;
+
 #ifdef Q_OS_LINUX
     if (::geteuid() != 0)
     {
@@ -940,10 +964,10 @@ void ImageWriter::startDfu()
 
             QProcess *pkexec = new QProcess(this);
             connect(pkexec, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
-                    this, [this, pkexec](int exitCode, QProcess::ExitStatus) {
+                    this, [this, pkexec, customize](int exitCode, QProcess::ExitStatus) {
                         pkexec->deleteLater();
                         if (exitCode == 0) {
-                            _startDfuThread();
+                            _startDfuThread(customize);
                         } else {
                             emit error(tr("Authentication failed or was cancelled.<br>"
                                          "DFU operation requires elevated privileges to access the USB device."));
@@ -955,7 +979,109 @@ void ImageWriter::startDfu()
     }
 #endif
 
-    _startDfuThread();
+    _startDfuThread(customize);
+}
+
+/*
+ * Whether the image is to be customized, decided before any thread starts.
+ * Returns false, with the error already emitted, if the write must not start.
+ *
+ * A boot partition that cannot be read is found out here rather than after
+ * the image has been written: by then the partition table has been held back
+ * and the device is left unbootable. Only local images are inspected; a
+ * remote one would have to be downloaded first.
+ */
+bool ImageWriter::decideCustomization(bool &customize)
+{
+    /* Network Boot always customizes its image in place (uEnv.txt) */
+    if (_dst == "uniflash")
+    {
+        customize = true;
+        return true;
+    }
+
+    customize = customizationWritesToImage();
+    if (!customize || !_src.isLocalFile())
+        return true;
+
+    if (_inspectedUrl != _src)
+    {
+        _sourceInspection = inspectLocalImage(_src.toLocalFile());
+        /* An inspection that could not be done is tried again next time */
+        _inspectedUrl = _sourceInspection.support == CustomizationSupport::NotInspected ? QUrl() : _src;
+    }
+
+    if (_sourceInspection.support == CustomizationSupport::Unreadable)
+    {
+        emit error(tr("This image cannot be customized: %1<br><br>Write it without customization, or choose another image.").arg(_sourceInspection.reason));
+        return false;
+    }
+    /* config.ini means nothing to an image that is not Gemstone. The other
+       formats (firstrun.sh, cloud-init, as the CLI writes them) are not tied
+       to Gemstone, so they are still written. */
+    if (_sourceInspection.support == CustomizationSupport::NotGemstone && _initFormat == "geminit")
+    {
+        qDebug() << "Not a Gemstone image, writing it without customization:" << _sourceInspection.reason;
+        customize = false;
+    }
+    /* Not known either way: customize, as before there was an inspection */
+    if (_sourceInspection.support == CustomizationSupport::NotInspected)
+        qDebug() << "Customizing an image whose boot partition was not inspected:" << _sourceInspection.reason;
+    return true;
+}
+
+/*
+ * Inspect the image before the options window opens, so that a window whose
+ * settings would not be written is not shown at all. Decompressing the start
+ * of an image can take a while, so it runs on a worker thread. A result is
+ * cached for decideCustomization() under the same rule as there, so the
+ * write that follows does not inspect again on this thread.
+ */
+void ImageWriter::inspectSourceImage()
+{
+    const quint64 generation = ++_inspectionGeneration;
+
+    if (_dst == "uniflash" || !_src.isLocalFile())
+    {
+        emit sourceImageInspected(int(CustomizationSupport::NotInspected), QString());
+        return;
+    }
+    if (_inspectedUrl == _src)
+    {
+        emit sourceImageInspected(int(_sourceInspection.support), _sourceInspection.reason);
+        return;
+    }
+
+    const QUrl url = _src;
+    auto result = std::make_shared<BootPartitionInspection>();
+    QThread *thread = QThread::create([this, generation, path = url.toLocalFile(), result] {
+        *result = inspectLocalImage(path, [this, generation] { return _inspectionGeneration != generation; });
+    });
+    _inspectionThreads.append(thread);
+    /* finished is emitted on the worker thread, so this is queued to ours */
+    connect(thread, &QThread::finished, this, [this, thread, generation, url, result] {
+        _inspectionThreads.removeOne(thread);
+        thread->deleteLater();
+        if (_inspectionGeneration != generation)
+            return;
+        /* An inspection that could not be done is tried again next time */
+        if (result->support != CustomizationSupport::NotInspected)
+        {
+            _sourceInspection = *result;
+            _inspectedUrl = url;
+        }
+        emit sourceImageInspected(int(result->support), result->reason);
+    });
+    thread->start();
+}
+
+/* Without customize, the thread gets nothing to write into the image */
+void ImageWriter::passCustomizationTo(DownloadThread *thread, bool customize)
+{
+    if (customize)
+        thread->setImageCustomization(_config, _cmdline, _firstrun, _cloudinit, _cloudinitNetwork, _geminit, _initFormat, _dst.toLatin1());
+    else
+        thread->setImageCustomization({}, {}, {}, {}, {}, {}, _initFormat, _dst.toLatin1());
 }
 
 /*
@@ -1040,7 +1166,7 @@ void ImageWriter::_determineLocalImageSize()
         _parseXZFile();
 }
 
-void ImageWriter::_startDfuThread()
+void ImageWriter::_startDfuThread(bool customize)
 {
     /* Without this a local file was never streamed: DFU went the temp-file
        way, extracting the whole image to disk first. */
@@ -1070,7 +1196,7 @@ void ImageWriter::_startDfuThread()
      * streaming out and falls back to extracting to a temporary file.
      */
     const bool canStream = _extrLen != 0;
-    const bool customizeHead = canStream && customizationWritesToImage();
+    const bool customizeHead = canStream && customize;
 
     /* The image is extracted to a temporary file before being sent via DFU.
        Pick a location with enough free space for it, and never a RAM-backed
@@ -1181,7 +1307,7 @@ void ImageWriter::_startDfuThread()
                 emit error(tr("Not enough disk space to customize the image.<br>"
                               "About %1 MB of free space is needed, "
                               "but only %2 MB is available.<br>"
-                              "Free up disk space, or write the image without customization.")
+                              "Free up disk space and try again.")
                            .arg(tempNeeded / (1024*1024ll))
                            .arg(bestAvail / (1024*1024ll)));
             }
@@ -1208,7 +1334,7 @@ void ImageWriter::_startDfuThread()
 
     _thread->setVerifyEnabled(_verifyEnabled);
     _thread->setUserAgent(QString("Mozilla/5.0 t3-gem-imager/%1").arg(constantVersion()).toUtf8());
-    _thread->setImageCustomization(_config, _cmdline, _firstrun, _cloudinit, _cloudinitNetwork, _geminit, _initFormat, _dst.toLatin1());
+    passCustomizationTo(_thread, customize);
 
     // Setup caching
     if (!_expectedHash.isEmpty() && _cachedFileHash != _expectedHash && _cachingEnabled)

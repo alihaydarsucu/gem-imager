@@ -8,8 +8,6 @@
 #include "dfudriver.h"
 #include "config.h"
 #include "downloadextractthread.h"
-#include <archive.h>
-#include <archive_entry.h>
 #include <QFile>
 #include <QDebug>
 #include <QThread>
@@ -27,8 +25,9 @@
 #include <QSet>
 #include <cstring>
 #include "dependencies/drivelist/src/drivelist.hpp"
-#include "devicewrapper.h"
-#include "devicewrapperfatpartition.h"
+#include "bootpartition.h"
+#include "imagehead.h"
+#include "ubootenv.h"
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <winioctl.h>
@@ -116,37 +115,6 @@ static qint64 paddedTo512(qint64 n)
     return (n + 511) & ~511LL;
 }
 
-/*
- * Where the first partition ends, from the partition table at the start of the
- * image, or -1 if there is no table to read. Customization only ever touches
- * partition 1 (DeviceWrapper::fatPartition(1)), so everything it can change
- * lies before this offset.
- */
-static qint64 firstPartitionEnd(const char *buf, qint64 len)
-{
-    auto u32 = [buf](qint64 off) { quint32 v; memcpy(&v, buf + off, 4); return (qint64)v; };
-    auto u64 = [buf](qint64 off) { quint64 v; memcpy(&v, buf + off, 8); return (qint64)v; };
-
-    if (len >= 1024 && !memcmp(buf + 512, "EFI PART", 8)) {
-        const qint64 entries = u64(512 + 72) * 512;
-        if (entries < 1024 || entries + 128 > len)
-            return -1;
-        const qint64 lastLba = u64(entries + 40);
-        return lastLba > 0 ? (lastLba + 1) * 512 : -1;
-    }
-
-    if (len >= 512 && (quint8)buf[510] == 0x55 && (quint8)buf[511] == 0xAA) {
-        const qint64 start = u32(446 + 8), count = u32(446 + 12);
-        return start && count ? (start + count) * 512 : -1;
-    }
-    return -1;
-}
-
-/* Nothing larger than this is held back for customization. The Gemstone boot
-   partition ends at 129 MiB; a layout far beyond that is not one this was
-   written for, and asking for gigabytes of temp space is what streaming avoids. */
-static const qint64 maxHeadSize = 512 * 1024 * 1024LL;
-
 void DfuThread::failStream(const QString &msg)
 {
     _streamFailed = true;
@@ -171,10 +139,10 @@ qint64 DfuThread::bufferHead(const char *buf, qint64 len)
            DeviceWrapper reads whole 4 KiB blocks and can reach one past the
            last byte it was asked for. */
         _headEnd = qMin(((partEnd + 4095) & ~4095LL) + 4096, paddedTo512(_streamImageSize));
-        if (_headEnd > maxHeadSize) {
+        if (_headEnd > kMaxHeadSize) {
             failStream(tr("Cannot customize this image: its first partition ends at %1 MB, "
                           "beyond the %2 MB that can be held back for customization.")
-                       .arg(partEnd / (1024 * 1024)).arg(maxHeadSize / (1024 * 1024)));
+                       .arg(partEnd / (1024 * 1024)).arg(kMaxHeadSize / (1024 * 1024)));
             return -1;
         }
         qDebug() << "Holding back the first" << _headEnd << "bytes of the image for customization";
@@ -217,8 +185,10 @@ bool DfuThread::customizeAndSendHead()
 {
     _headPending = false;
 
-    /* _customizeImage() reports its own errors */
-    const bool customized = _customizeImage();
+    /* _customizeImage() reports its own errors. Nothing has been sent yet:
+       the head starts at the first byte of the image. */
+    const bool customized = _customizeImage(
+        tr("Customizing the image failed (%1). Nothing was written to the eMMC.<br><br>Write the image again, or choose another image."));
     _file.close();
     if (!customized) {
         _streamFailed = true;
@@ -247,8 +217,18 @@ bool DfuThread::customizeAndSendHead()
     return true;
 }
 
+QString DfuThread::imageBootloaderNoDfuMessage() const
+{
+    return tr("The board did not enter DFU mode with the bootloader from the image; "
+              "it may have started the system on its eMMC instead.<br><br>"
+              "Power off the board, set the boot switches to DFU mode again, "
+              "restore power and retry.");
+}
+
 bool DfuThread::openStreamToRawemmc()
 {
+    /* An image's own U-Boot may start the system instead of DFU mode: give up sooner then */
+    const int maxAttempts = _bootloaderFromImage ? 3 : 15;
     DfuWrapper *dfu = new DfuWrapper(nullptr);
     setActiveDfu(dfu);
     connect(dfu, &DfuWrapper::statusMessage, this, [this](const QString &m) {
@@ -263,13 +243,19 @@ bool DfuThread::openStreamToRawemmc()
     /* U-Boot needs a moment after the bootloader stage before it offers the
        rawemmc alt-setting, and the caller has already waited; still allow a few
        attempts rather than failing on the first miss. */
-    for (int attempt = 1; attempt <= 15; attempt++) {
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
         if (_cancelled)
             goto fail;
         if (dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID,
                             DfuWrapper::ALT_RAWEMMC))
             break;
-        if (attempt == 15) {
+        if (attempt == maxAttempts) {
+            if (_bootloaderFromImage) {
+                const QString driverHint = DfuDriver::missingDriverHint(DfuWrapper::TI_VENDOR_ID,
+                                                                        DfuWrapper::TI_PRODUCT_ID);
+                emit error(driverHint.isEmpty() ? imageBootloaderNoDfuMessage() : driverHint);
+                goto fail;
+            }
             emit error(tr("No DFU device found (VID:0x%1 PID:0x%2 alt:%3) after %4 retries")
                        .arg(DfuWrapper::TI_VENDOR_ID, 4, 16, QChar('0'))
                        .arg(DfuWrapper::TI_PRODUCT_ID, 4, 16, QChar('0'))
@@ -456,8 +442,7 @@ void DfuThread::runWrite()
             delete _macUmsDisk;
             _macUmsDisk = nullptr;
 #endif
-            emit dfuProgress(100, tr("Image written to eMMC successfully! Power off the board "
-                                     "and switch the boot mode to eMMC."));
+            emit dfuProgress(100, tr("The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.<br><br>Power off the board and switch the boot mode to eMMC. If it does not start, check the serial console for ERROR lines."));
             QThread::msleep(1000);
             emit success();
             return;
@@ -508,7 +493,8 @@ void DfuThread::runWrite()
             emit error(tr("Failed to reopen image for customization: %1").arg(_file.errorString()));
             return;
         }
-        if (!_customizeImage()) return;
+        /* before anything is sent to the board */
+        if (!_customizeImage(tr("Customizing the image failed (%1). Nothing was written to the eMMC.<br><br>Write the image again, or choose another image."))) return;
         _file.close();
     }
     if (_cancelled) { emit error(tr("Cancelled")); return; }
@@ -521,8 +507,7 @@ void DfuThread::runWrite()
     }
 
     if (!waitForBoardToLeaveUsb(false)) return;
-    emit dfuProgress(100, tr("Image written to eMMC successfully! Power off the board "
-                             "and switch the boot mode to eMMC."));
+    emit dfuProgress(100, tr("The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.<br><br>Power off the board and switch the boot mode to eMMC. If it does not start, check the serial console for ERROR lines."));
     QThread::msleep(1000);
     emit success();
 }
@@ -844,6 +829,7 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
     // Bootloader stages are cheap to redo; the multi-minute image stream gets one retry
     const int maxAttempts = resetAfter ? 3 : 2;
     QString lastError;
+    bool deviceNeverFound = false;   /* the alt-setting was not offered on any attempt */
 
     for (int attempt = 1; attempt <= maxAttempts; attempt++) {
         if (_cancelled)
@@ -857,10 +843,14 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
         if (!resetAfter)
             connect(dfu, &DfuWrapper::streamProgress, this, &DfuThread::onStreamProgress);
 
+        bool found = false;
+        bool searched = false;   /* USB was initialised, so a failed search means "not offered" */
         bool ok = dfu->initialize()
-               && dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID, altSetting)
+               && (searched = true)
+               && (found = dfu->findDevice(DfuWrapper::TI_VENDOR_ID, DfuWrapper::TI_PRODUCT_ID, altSetting))
                && (resetAfter ? dfu->downloadFile(filePath, true)
                               : dfu->downloadFileStreaming(filePath));
+        deviceNeverFound = (searched && !found) && (attempt == 1 || deviceNeverFound);
 
         bool cancelled = dfu->isCancelled();
         lastError = dfu->lastError();
@@ -889,6 +879,9 @@ bool DfuThread::runDfu(const QString &altSetting, const QString &filePath, bool 
     if (!driverHint.isEmpty())
         emit error(tr("DFU transfer failed while sending %1: %2<br><br>%3")
                    .arg(altSetting, lastError, driverHint));
+    else if (_bootloaderFromImage && deviceNeverFound
+             && altSetting == QLatin1String(DfuWrapper::ALT_RAWEMMC))
+        emit error(imageBootloaderNoDfuMessage());
     else
         emit error(tr("DFU transfer failed while sending %1: %2<br><br>"
                       "Power off the board, set the boot switches to DFU mode again, "
@@ -1047,85 +1040,6 @@ static void discardBootloaderFiles(QString files[3])
     }
 }
 
-/* Read tiboot3.bin, tispl.bin and u-boot.img from the boot partition of an
-   uncompressed disk image. Throws when the file is not one. */
-static void readBootBinaries(const QString &imagePath, const QStringList &names, QByteArray contents[3])
-{
-    DeviceWrapperFile f;
-    f.setFileName(imagePath);
-    if (!f.open(QIODevice::ReadOnly))
-        throw std::runtime_error(f.errorString().toStdString());
-    DeviceWrapper dw(&f);
-    DeviceWrapperFatPartition *fat = dw.fatPartition(1);
-    for (int i = 0; i < 3; i++) {
-        if (!fat->fileExists(names[i]))
-            throw std::runtime_error((names[i] + " is not on the boot partition").toStdString());
-        contents[i] = fat->readFile(names[i]);
-        if (contents[i].isEmpty())
-            throw std::runtime_error((names[i] + " is empty").toStdString());
-    }
-}
-
-/*
- * Decompress the start of a compressed image, up to the end of its boot
- * partition, into headPath: enough to read the boot binaries from. That is
- * 129 MiB of a Gemstone image, a few seconds' work, where the whole image
- * would be gigabytes. Returns false if it is not a compressed disk image.
- */
-bool DfuThread::extractImageHead(const QString &imagePath, const QString &headPath)
-{
-    struct archive *a = archive_read_new();
-    struct archive_entry *entry;
-    /* the formats DownloadExtractThread writes images from */
-    archive_read_support_filter_all(a);
-    archive_read_support_format_zip(a);
-    archive_read_support_format_7zip(a);
-    archive_read_support_format_raw(a);
-
-    QFile out(headPath);
-    bool ok = false;
-#ifdef Q_OS_WIN
-    /* The 8-bit API takes the ANSI code page, which cannot hold every path */
-    const std::wstring fn = QDir::toNativeSeparators(imagePath).toStdWString();
-    if (archive_read_open_filename_w(a, fn.c_str(), 1024 * 1024) == ARCHIVE_OK
-#else
-    const QByteArray fn = QFile::encodeName(imagePath);
-    if (archive_read_open_filename(a, fn.constData(), 1024 * 1024) == ARCHIVE_OK
-#endif
-        && archive_read_next_header(a, &entry) == ARCHIVE_OK
-        && out.open(QIODevice::WriteOnly)) {
-        QByteArray buf(IMAGEWRITER_BLOCKSIZE, Qt::Uninitialized);
-        /* The partition table, MBR or GPT with its entries, is in here */
-        QByteArray start;
-        const qint64 tableSize = 64 * 1024;
-        qint64 written = 0, headEnd = 0;
-        while (!_cancelled) {
-            const la_ssize_t n = archive_read_data(a, buf.data(), buf.size());
-            if (n <= 0)
-                break;
-            if (out.write(buf.constData(), n) != n)
-                break;
-            written += n;
-            if (!headEnd && start.size() < tableSize)
-                start += buf.left(qMin<qint64>(n, tableSize - start.size()));
-            if (!headEnd && start.size() >= tableSize) {
-                const qint64 partEnd = firstPartitionEnd(start.constData(), start.size());
-                if (partEnd <= 0 || partEnd > maxHeadSize)
-                    break;
-                /* DeviceWrapper reads whole 4 KiB blocks, possibly one past the end */
-                headEnd = ((partEnd + 4095) & ~4095LL) + 4096;
-            }
-            if (headEnd && written >= headEnd) {
-                ok = true;
-                break;
-            }
-        }
-    }
-    out.close();
-    archive_read_free(a);
-    return ok;
-}
-
 bool DfuThread::takeBootloaderFromImage()
 {
     const QUrl url(QString::fromUtf8(_url));
@@ -1133,16 +1047,23 @@ bool DfuThread::takeBootloaderFromImage()
         return false;
 
     const QStringList names = {"tiboot3.bin", "tispl.bin", "u-boot.img"};
-    QByteArray contents[3];
-    try {
-        readBootBinaries(url.toLocalFile(), names, contents);
-    } catch (std::exception &e) {
+    BootBinaries boot = readBootBinaries(url.toLocalFile());
+    if (boot.result == BootBinariesResult::Absent) {
+        const QString firstReason = boot.reason;
+        /* An uncompressed disk image: what was read from it is the answer.
+           A file that cannot be read is reported by the extraction below. */
+        QString error;
+        if (hasPartitionTable(url.toLocalFile(), &error)) {
+            qDebug() << "No bootloader taken from the image:" << firstReason;
+            return false;
+        }
+
         /* A compressed image: read them from its decompressed start instead */
         const QString dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
         QDir().mkpath(dir);
         QTemporaryFile tmp(dir + QDir::separator() + "dfu_head_XXXXXX");
         if (!tmp.open()) {
-            qDebug() << "No bootloader taken from the image:" << e.what()
+            qDebug() << "No bootloader taken from the image:" << firstReason
                      << "and no temporary file to decompress it into:" << tmp.errorString();
             return false;
         }
@@ -1150,22 +1071,47 @@ bool DfuThread::takeBootloaderFromImage()
 
         QElapsedTimer timer;
         timer.start();
-        if (!extractImageHead(url.toLocalFile(), tmp.fileName())) {
-            qDebug() << "No bootloader taken from the image:" << e.what()
+        QString failure;
+        const HeadExtraction head = extractImageHead(url.toLocalFile(), tmp.fileName(),
+                                                     [this] { return _cancelled; }, &failure);
+        if (head == HeadExtraction::NotDiskImage || _cancelled) {
+            qDebug() << "No bootloader taken from the image:" << firstReason
                      << "and it is not a compressed disk image either";
             return false;
         }
-        try {
-            readBootBinaries(tmp.fileName(), names, contents);
-        } catch (std::exception &e2) {
-            qDebug() << "No bootloader taken from the compressed image:" << e2.what();
+        if (head == HeadExtraction::TooLarge) {
+            /* A limit of ours, not a fault of the image: as before there was one */
+            qDebug() << "No bootloader taken from the compressed image:" << failure;
             return false;
         }
-        qDebug() << "Read the boot partition from the compressed image in" << timer.elapsed() << "ms";
+        if (head == HeadExtraction::Failed) {
+            /* A compressed disk image whose start could not be decompressed:
+               do not quietly switch to another bootloader than its own */
+            qDebug() << "The compressed image's boot partition cannot be read:" << failure;
+            _bootloaderUnreadable = true;
+            _bootloaderError = failure.isEmpty() ? tr("unknown error") : failure;
+            return false;
+        }
+        boot = readBootBinaries(tmp.fileName());
+        if (boot.result == BootBinariesResult::Absent) {
+            qDebug() << "No bootloader taken from the compressed image:" << boot.reason;
+            return false;
+        }
+        if (boot.result == BootBinariesResult::Found)
+            qDebug() << "Read the boot partition from the compressed image in" << timer.elapsed() << "ms";
     }
+    if (boot.result == BootBinariesResult::Unreadable) {
+        /* Do not quietly switch to another bootloader than the image's own */
+        qDebug() << "The image's boot partition cannot be read:" << boot.reason;
+        _bootloaderUnreadable = true;
+        _bootloaderError = boot.reason.isEmpty() ? tr("unknown error") : boot.reason;
+        return false;
+    }
+    QByteArray *contents = boot.contents;
 
-    if (!contents[2].contains("bootcmd_dfu")) {
-        qDebug() << "The image's U-Boot has no DFU boot flow; using the server's bootloader";
+    if (!UBootEnv::entersDfuMode(contents[2])) {
+        qDebug() << "The image's U-Boot does not start DFU mode; using the server's bootloader";
+        emit dfuProgress(40, tr("The image's bootloader does not support DFU mode; writing with the T3 Gemstone bootloader."));
         return false;
     }
 
@@ -1181,11 +1127,16 @@ bool DfuThread::takeBootloaderFromImage()
         _bootloaderFiles[i] = tmp.fileName();
         qDebug() << "Ready" << names[i] << "from the image's boot partition";
     }
+    _bootloaderFromImage = true;
     return true;
 }
 
 bool DfuThread::fetchBootloaderFiles()
 {
+    _bootloaderError.clear();
+    _bootloaderUnreadable = false;
+    _bootloaderFromImage = false;
+
     /*
      * For trying out a bootloader before it is published: take tiboot3.bin,
      * tispl.bin and u-boot.img from this directory instead of the server.
@@ -1221,6 +1172,10 @@ bool DfuThread::fetchBootloaderFiles()
 
     if (takeBootloaderFromImage())
         return true;
+    if (_bootloaderUnreadable) {
+        emit error(tr("The image's boot partition cannot be read (%1). It is not written with a different bootloader.").arg(_bootloaderError));
+        return false;
+    }
 
     QString listUrlStr = QString(BOOTIMG_URL).arg("t3-gem-o1").arg("list.json");
     

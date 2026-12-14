@@ -17,248 +17,270 @@
 <context>
     <name>DfuThread</name>
     <message>
-        <location filename="../dfuthread.cpp" line="476"/>
-        <location filename="../dfuthread.cpp" line="493"/>
+        <location filename="../dfuthread.cpp" line="461"/>
+        <location filename="../dfuthread.cpp" line="478"/>
         <source>Reading image from cache/local file (no download needed)...</source>
         <translation>İmaj önbellekten/yerel dosyadan okunuyor (indirme gerekmiyor)...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="816"/>
+        <location filename="../dfuthread.cpp" line="801"/>
         <source>Fetching bootloader files...</source>
         <translation>Önyükleyici dosyaları alınıyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="1227"/>
+        <location filename="../dfuthread.cpp" line="1158"/>
         <source>Fetching bootloader list...</source>
         <translation>Önyükleyici listesi alınıyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="1213"/>
-        <location filename="../dfuthread.cpp" line="1326"/>
+        <location filename="../dfuthread.cpp" line="1140"/>
+        <location filename="../dfuthread.cpp" line="1257"/>
         <source>Failed to download bootloader file: %1</source>
         <translation>Önyükleyici dosyası indirilemedi: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="434"/>
-        <location filename="../dfuthread.cpp" line="481"/>
+        <location filename="../dfuthread.cpp" line="420"/>
+        <location filename="../dfuthread.cpp" line="466"/>
+        <location filename="../dfuthread.cpp" line="485"/>
         <location filename="../dfuthread.cpp" line="500"/>
-        <location filename="../dfuthread.cpp" line="514"/>
-        <location filename="../dfuthread.cpp" line="775"/>
+        <location filename="../dfuthread.cpp" line="760"/>
+        <location filename="../dfuthread.cpp" line="803"/>
         <location filename="../dfuthread.cpp" line="818"/>
-        <location filename="../dfuthread.cpp" line="833"/>
-        <location filename="../dfuthread.cpp" line="837"/>
+        <location filename="../dfuthread.cpp" line="822"/>
         <source>Cancelled</source>
         <translation>İptal edildi</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="569"/>
+        <location filename="../dfuthread.cpp" line="445"/>
+        <location filename="../dfuthread.cpp" line="510"/>
+        <source>The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.&lt;br&gt;&lt;br&gt;Power off the board and switch the boot mode to eMMC. If it does not start, check the serial console for ERROR lines.</source>
+        <translation>İmaj eMMC&apos;ye yazıldı. Önyükleyiciyi eMMC&apos;nin boot bölümüne kart yazıyor; Imager bu adımı doğrulayamıyor.&lt;br&gt;&lt;br&gt;Kartın gücünü kesin ve önyükleme modunu eMMC&apos;ye alın. Kart açılmazsa seri konsoldaki ERROR satırlarına bakın.</translation>
+    </message>
+    <message>
+        <location filename="../dfuthread.cpp" line="554"/>
         <source>Download corrupt. Hash does not match.&lt;br&gt;The data already sent to the board is incomplete: write the image again before booting it.</source>
         <translation>İndirilen dosya bozuk. Hash eşleşmiyor.&lt;br&gt;Karta gönderilen veri eksik: kartı başlatmadan önce imajı yeniden yazın.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="626"/>
+        <location filename="../dfuthread.cpp" line="611"/>
+        <location filename="../dfuthread.cpp" line="1083"/>
         <source>unknown error</source>
         <translation>bilinmeyen hata</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="699"/>
+        <location filename="../dfuthread.cpp" line="684"/>
         <source>Switching the board to USB mass storage mode...</source>
         <translation>Kart USB yığın depolama moduna geçiriliyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="748"/>
+        <location filename="../dfuthread.cpp" line="733"/>
         <source>The board switched to USB mass storage mode, but no disk appeared within %1 seconds.&lt;br&gt;&lt;br&gt;Power off the board, set the boot switches to DFU mode again, restore power and retry.</source>
         <translation>Kart USB yığın depolama moduna geçti, ancak %1 saniye içinde disk görünmedi.&lt;br&gt;&lt;br&gt;Kartın gücünü kesin, önyükleme anahtarlarını yeniden DFU moduna alın, gücü verip yeniden deneyin.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="769"/>
+        <location filename="../dfuthread.cpp" line="754"/>
         <source>Device is writing to eMMC (do not power off)...</source>
         <translation>Kart eMMC&apos;ye yazıyor (gücü kesmeyin)...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="778"/>
+        <location filename="../dfuthread.cpp" line="763"/>
         <source>The image was written, but the board did not leave USB mass storage mode after it was ejected, so the boot binaries may not have been updated.&lt;br&gt;Power off the board, set the boot switches to DFU mode again and retry.</source>
         <translation>İmaj yazıldı, ancak kart çıkarıldıktan sonra USB yığın depolama modundan çıkmadı; önyükleme dosyaları güncellenmemiş olabilir.&lt;br&gt;Kartın gücünü kesin, önyükleme anahtarlarını yeniden DFU moduna alın ve yeniden deneyin.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="783"/>
+        <location filename="../dfuthread.cpp" line="768"/>
         <source>The device is still writing to eMMC %1 minutes after the transfer finished.&lt;br&gt;Do NOT power off the board yet: check the serial console and wait until write activity stops.</source>
         <translation>Aktarım bittikten %1 dakika sonra kart hâlâ eMMC&apos;ye yazıyor.&lt;br&gt;Kartın gücünü henüz KESMEYİN: seri konsolu kontrol edin ve yazma etkinliği bitene kadar bekleyin.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="880"/>
+        <location filename="../dfuthread.cpp" line="870"/>
         <source>DFU transfer failed (%1), retrying...</source>
         <translation>DFU aktarımı başarısız oldu (%1), yeniden deneniyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="890"/>
+        <location filename="../dfuthread.cpp" line="880"/>
         <source>DFU transfer failed while sending %1: %2&lt;br&gt;&lt;br&gt;%3</source>
         <translation>%1 gönderilirken DFU aktarımı başarısız oldu: %2&lt;br&gt;&lt;br&gt;%3</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="893"/>
+        <location filename="../dfuthread.cpp" line="886"/>
         <source>DFU transfer failed while sending %1: %2&lt;br&gt;&lt;br&gt;Power off the board, set the boot switches to DFU mode again, restore power and retry.</source>
         <translation>%1 gönderilirken DFU aktarımı başarısız oldu: %2&lt;br&gt;&lt;br&gt;Kartın gücünü kesin, boot anahtarlarını yeniden DFU moduna alın, gücü verip tekrar deneyin.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="921"/>
+        <location filename="../dfuthread.cpp" line="914"/>
         <source>Sending image: %1 / %2 MB (%3%)</source>
         <translation>İmaj gönderiliyor: %1 / %2 MB (%3%)</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="1257"/>
+        <location filename="../dfuthread.cpp" line="1090"/>
+        <source>The image&apos;s bootloader does not support DFU mode; writing with the T3 Gemstone bootloader.</source>
+        <translation>İmajın önyükleyicisi DFU modunu desteklemiyor; T3 Gemstone önyükleyicisi ile yazılıyor.</translation>
+    </message>
+    <message>
+        <location filename="../dfuthread.cpp" line="1152"/>
+        <source>The image&apos;s boot partition cannot be read (%1). It is not written with a different bootloader.</source>
+        <translation>İmajın boot bölümü okunamıyor (%1). Farklı bir önyükleyici ile yazılmayacak.</translation>
+    </message>
+    <message>
+        <location filename="../dfuthread.cpp" line="1188"/>
         <source>Failed to fetch bootloader list and no fallback hashes available. Check your network connection and try again.</source>
         <translation>Önyükleyici listesi alınamadı ve yedek sağlama değerleri yok. Ağ bağlantınızı kontrol edip tekrar deneyin.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="352"/>
-        <location filename="../dfuthread.cpp" line="688"/>
+        <location filename="../dfuthread.cpp" line="338"/>
+        <location filename="../dfuthread.cpp" line="673"/>
         <source>Failed to create temporary file for DFU image</source>
         <translation>DFU imajı için geçici dosya oluşturulamadı</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="167"/>
+        <location filename="../dfuthread.cpp" line="135"/>
         <source>Cannot customize this image: no partition table found at its start.</source>
         <translation>Bu imaj özelleştirilemiyor: başında bölüm tablosu bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="175"/>
+        <location filename="../dfuthread.cpp" line="143"/>
         <source>Cannot customize this image: its first partition ends at %1 MB, beyond the %2 MB that can be held back for customization.</source>
         <translation>Bu imaj özelleştirilemiyor: ilk bölümü %1 MB&apos;ta bitiyor, özelleştirme için ayrılabilecek %2 MB&apos;ın ötesinde.</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="188"/>
+        <location filename="../dfuthread.cpp" line="156"/>
         <source>Failed to create temporary file for customizing the image: %1</source>
         <translation>İmajı özelleştirmek için geçici dosya oluşturulamadı: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="197"/>
+        <location filename="../dfuthread.cpp" line="165"/>
         <source>Failed to open temporary file for customizing the image: %1</source>
         <translation>İmajı özelleştirmek için geçici dosya açılamadı: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="205"/>
+        <location filename="../dfuthread.cpp" line="173"/>
         <source>Error writing temporary file for customizing the image: %1</source>
         <translation>İmajı özelleştirmek için geçici dosyaya yazılırken hata oluştu: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="231"/>
+        <location filename="../dfuthread.cpp" line="191"/>
+        <location filename="../dfuthread.cpp" line="497"/>
+        <source>Customizing the image failed (%1). Nothing was written to the eMMC.&lt;br&gt;&lt;br&gt;Write the image again, or choose another image.</source>
+        <translation>İmajı özelleştirme başarısız oldu (%1). eMMC&apos;ye hiçbir şey yazılmadı.&lt;br&gt;&lt;br&gt;İmajı yeniden yazın veya başka bir imaj seçin.</translation>
+    </message>
+    <message>
+        <location filename="../dfuthread.cpp" line="201"/>
         <source>Failed to read back the customized image: %1</source>
         <translation>Özelleştirilmiş imaj geri okunamadı: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="239"/>
-        <location filename="../dfuthread.cpp" line="625"/>
+        <location filename="../dfuthread.cpp" line="209"/>
+        <location filename="../dfuthread.cpp" line="610"/>
         <source>DFU transfer failed: %1</source>
         <translation>DFU aktarımı başarısız oldu: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="240"/>
-        <location filename="../dfuthread.cpp" line="323"/>
-        <location filename="../dfuthread.cpp" line="485"/>
+        <location filename="../dfuthread.cpp" line="210"/>
+        <location filename="../dfuthread.cpp" line="309"/>
+        <location filename="../dfuthread.cpp" line="470"/>
         <source>transfer was not open</source>
         <translation>aktarım açık değildi</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="260"/>
+        <location filename="../dfuthread.cpp" line="222"/>
+        <source>The board did not enter DFU mode with the bootloader from the image; it may have started the system on its eMMC instead.&lt;br&gt;&lt;br&gt;Power off the board, set the boot switches to DFU mode again, restore power and retry.</source>
+        <translation>Kart, imajdaki önyükleyici ile DFU moduna girmedi; bunun yerine sistemi eMMC&apos;sinden başlatmış olabilir.&lt;br&gt;&lt;br&gt;Kartın gücünü kesin, önyükleme anahtarlarını yeniden DFU moduna alın, gücü verip yeniden deneyin.</translation>
+    </message>
+    <message>
+        <location filename="../dfuthread.cpp" line="240"/>
         <source>Failed to initialise USB: %1</source>
         <translation>USB başlatılamadı: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="273"/>
+        <location filename="../dfuthread.cpp" line="259"/>
         <source>No DFU device found (VID:0x%1 PID:0x%2 alt:%3) after %4 retries</source>
         <translation>%4 denemeden sonra DFU aygıtı bulunamadı (VID:0x%1 PID:0x%2 alt:%3)</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="283"/>
+        <location filename="../dfuthread.cpp" line="269"/>
         <source>Failed to start the DFU transfer: %1</source>
         <translation>DFU aktarımı başlatılamadı: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="362"/>
+        <location filename="../dfuthread.cpp" line="348"/>
         <source>Failed to open temporary file for DFU image</source>
         <translation>DFU imajı için geçici dosya açılamadı</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="408"/>
+        <location filename="../dfuthread.cpp" line="394"/>
         <source>Initializing DFU...</source>
         <translation>DFU başlatılıyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="411"/>
+        <location filename="../dfuthread.cpp" line="397"/>
         <source>DFU mode requires an image URL</source>
         <translation>DFU modu bir imaj URL&apos;si gerektiriyor</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="430"/>
+        <location filename="../dfuthread.cpp" line="416"/>
         <source>Writing image to the board over USB mass storage...</source>
         <translation>İmaj USB yığın depolama üzerinden karta yazılıyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="459"/>
-        <location filename="../dfuthread.cpp" line="524"/>
-        <source>Image written to eMMC successfully! Power off the board and switch the boot mode to eMMC.</source>
-        <translation>İmaj eMMC&apos;ye başarıyla yazıldı! Kartın gücünü kesin ve önyükleme modunu eMMC&apos;ye alın.</translation>
-    </message>
-    <message>
-        <location filename="../dfuthread.cpp" line="488"/>
+        <location filename="../dfuthread.cpp" line="473"/>
         <source>DFU transfer failed at the end of the image: %1</source>
         <translation>DFU aktarımı imajın sonunda başarısız oldu: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="495"/>
+        <location filename="../dfuthread.cpp" line="480"/>
         <source>Downloading image...</source>
         <translation>İmaj indiriliyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="504"/>
+        <location filename="../dfuthread.cpp" line="489"/>
         <source>Customizing image...</source>
         <translation>İmaj özelleştiriliyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="508"/>
+        <location filename="../dfuthread.cpp" line="493"/>
         <source>Failed to reopen image for customization: %1</source>
         <translation>Özelleştirme için imaj yeniden açılamadı: %1</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="831"/>
+        <location filename="../dfuthread.cpp" line="816"/>
         <source>Sending bootloader files...</source>
         <translation>Önyükleyici dosyaları gönderiliyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="835"/>
+        <location filename="../dfuthread.cpp" line="820"/>
         <source>Waiting for device to enter DFU mode...</source>
         <translation>Cihazın DFU moduna girmesi bekleniyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="474"/>
-        <location filename="../dfuthread.cpp" line="519"/>
+        <location filename="../dfuthread.cpp" line="459"/>
+        <location filename="../dfuthread.cpp" line="505"/>
         <source>Sending image to device (this may take several minutes)...</source>
         <translation>İmaj cihaza gönderiliyor (bu birkaç dakika sürebilir)...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="937"/>
+        <location filename="../dfuthread.cpp" line="930"/>
         <source>Sending %1...</source>
         <translation>%1 gönderiliyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="940"/>
+        <location filename="../dfuthread.cpp" line="933"/>
         <source>%1 sent</source>
         <translation>%1 gönderildi</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="943"/>
+        <location filename="../dfuthread.cpp" line="936"/>
         <source>Waiting for device to reconnect...</source>
         <translation>Cihazın yeniden bağlanması bekleniyor...</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="1204"/>
-        <location filename="../dfuthread.cpp" line="1278"/>
+        <location filename="../dfuthread.cpp" line="1131"/>
+        <location filename="../dfuthread.cpp" line="1209"/>
         <source>Failed to create temp file for %1</source>
         <translation>%1 için geçici dosya oluşturulamadı</translation>
     </message>
     <message>
-        <location filename="../dfuthread.cpp" line="1341"/>
+        <location filename="../dfuthread.cpp" line="1272"/>
         <source>Image not found: %1</source>
         <translation>İmaj bulunamadı: %1</translation>
     </message>
@@ -416,6 +438,11 @@
         <source>Customizing image</source>
         <translation>İmaj özelleştiriliyor</translation>
     </message>
+    <message>
+        <location filename="../downloadthread.cpp" line="1036"/>
+        <source>The image was written, but customizing it failed (%1). Its partition table has not been written, so the device will not start.&lt;br&gt;&lt;br&gt;Write the image again, or choose another image.</source>
+        <translation>İmaj yazıldı, ancak özelleştirilmesi başarısız oldu (%1). Bölüm tablosu yazılmadı, bu nedenle cihaz başlamayacak.&lt;br&gt;&lt;br&gt;İmajı yeniden yazın veya başka bir imaj seçin.</translation>
+    </message>
 </context>
 <context>
     <name>DriveFormatThread</name>
@@ -480,78 +507,83 @@
 <context>
     <name>ImageWriter</name>
     <message>
-        <location filename="../imagewriter.cpp" line="349"/>
-        <location filename="../imagewriter.cpp" line="1055"/>
+        <location filename="../imagewriter.cpp" line="367"/>
+        <location filename="../imagewriter.cpp" line="1179"/>
         <source>Image found in cache, skipping download</source>
         <translation>İmaj önbellekte bulundu, indirme atlanıyor</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="335"/>
+        <location filename="../imagewriter.cpp" line="353"/>
         <source>Storage capacity is not large enough.&lt;br&gt;Needs to be at least %1 GB.</source>
         <translation>Depolama kapasitesi yeterince büyük değil.&lt;br&gt;En az %1 GB olması gerekiyor</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="341"/>
+        <location filename="../imagewriter.cpp" line="359"/>
         <source>Input file is not a valid disk image.&lt;br&gt;File size %1 bytes is not a multiple of 512 bytes.</source>
         <translation>Giriş dosyası geçerli bir disk imajı değil.&lt;br&gt;%1 bayt dosya boyutu 512 baytın katı değil.</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="808"/>
+        <location filename="../imagewriter.cpp" line="826"/>
         <source>Downloading and writing image</source>
         <translation>İmaj indirme ve yazma</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="919"/>
+        <location filename="../imagewriter.cpp" line="937"/>
         <source>DFU mode not selected</source>
         <translation>DFU modu seçilmedi</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="947"/>
+        <location filename="../imagewriter.cpp" line="969"/>
         <source>Authentication failed or was cancelled.&lt;br&gt;DFU operation requires elevated privileges to access the USB device.</source>
         <translation>Kimlik doğrulama başarısız veya iptal edildi.&lt;br&gt;DFU işlemi USB cihazına erişmek için yükseltilmiş ayrıcalıklar gerektiriyor.</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1099"/>
+        <location filename="../imagewriter.cpp" line="1013"/>
+        <source>This image cannot be customized: %1&lt;br&gt;&lt;br&gt;Write it without customization, or choose another image.</source>
+        <translation>Bu imaj özelleştirilemiyor: %1&lt;br&gt;&lt;br&gt;İmajı özelleştirme olmadan yazın veya başka bir imaj seçin.</translation>
+    </message>
+    <message>
+        <location filename="../imagewriter.cpp" line="1223"/>
         <source>could not be created</source>
         <translation>oluşturulamadı</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1118"/>
+        <location filename="../imagewriter.cpp" line="1242"/>
         <source>is not writable</source>
         <translation>yazılabilir değil</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1128"/>
+        <location filename="../imagewriter.cpp" line="1252"/>
         <source>is RAM-backed</source>
         <translation>RAM üzerinde</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1172"/>
+        <location filename="../imagewriter.cpp" line="1296"/>
         <source>Could not find a usable temporary directory to extract the image.&lt;br&gt;Tried: %1&lt;br&gt;This is a permissions problem, not a disk space problem.</source>
         <translation>İmajı açmak için kullanılabilir bir geçici klasör bulunamadı.&lt;br&gt;Denenenler: %1&lt;br&gt;Bu bir izin sorunu, disk alanı sorunu değil.</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1180"/>
-        <source>Not enough disk space to customize the image.&lt;br&gt;About %1 MB of free space is needed, but only %2 MB is available.&lt;br&gt;Free up disk space, or write the image without customization.</source>
-        <translation>İmajı özelleştirmek için yeterli disk alanı yok.&lt;br&gt;Yaklaşık %1 MB boş alan gerekiyor, ancak yalnızca %2 MB var.&lt;br&gt;Disk alanı açın ya da imajı özelleştirmeden yazın.</translation>
+        <location filename="../imagewriter.cpp" line="1304"/>
+        <source>Not enough disk space to customize the image.&lt;br&gt;About %1 MB of free space is needed, but only %2 MB is available.&lt;br&gt;Free up disk space and try again.</source>
+        <translation>İmajı özelleştirmek için yeterli disk alanı yok.&lt;br&gt;Yaklaşık %1 MB boş alan gerekiyor, ancak yalnızca %2 MB var.&lt;br&gt;Disk alanı açıp yeniden deneyin.</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1262"/>
+        <location filename="../imagewriter.cpp" line="1386"/>
         <source>Select image</source>
         <translation>Imaj seç</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1437"/>
+        <location filename="../imagewriter.cpp" line="1561"/>
         <source>Error synchronizing time. Trying again in 3 seconds</source>
         <translation>Zaman senkronizasyonu sırasında hata oluştu. 3 saniye içinde tekrar denenecek</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1449"/>
+        <location filename="../imagewriter.cpp" line="1573"/>
         <source>STP is enabled on your Ethernet switch. Getting IP will take long time.</source>
         <translation>STP Ethernet anahtarınızda etkin. IP almak uzun zaman alacak.</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="1701"/>
+        <location filename="../imagewriter.cpp" line="1825"/>
         <source>Would you like to prefill the wifi password from the system keychain?</source>
         <translation>Sistem anahtar zincirinden wifi parolasını doldurmak ister misiniz?</translation>
     </message>
@@ -600,193 +632,193 @@
         <translation>İşletim Sistemi Özelleştirme</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="67"/>
+        <location filename="../OptionsPopup.qml" line="70"/>
         <source>General</source>
         <translation>Genel</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="76"/>
+        <location filename="../OptionsPopup.qml" line="79"/>
         <source>Services</source>
         <translation>Hizmetler</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="82"/>
+        <location filename="../OptionsPopup.qml" line="85"/>
         <source>Options</source>
         <translation>Seçenekler</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="116"/>
+        <location filename="../OptionsPopup.qml" line="119"/>
         <source>Set hostname:</source>
         <translation>Hostname:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="145"/>
+        <location filename="../OptionsPopup.qml" line="148"/>
         <source>Set username and password</source>
         <translation>Kullanıcı adı ve parola</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="159"/>
+        <location filename="../OptionsPopup.qml" line="162"/>
         <source>Username:</source>
         <translation>Kullanıcı Adı:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="185"/>
+        <location filename="../OptionsPopup.qml" line="188"/>
         <source>Password is required!</source>
         <translation>Parola gerekli!</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="193"/>
-        <location filename="../OptionsPopup.qml" line="270"/>
+        <location filename="../OptionsPopup.qml" line="196"/>
+        <location filename="../OptionsPopup.qml" line="273"/>
         <source>Password:</source>
         <translation>Parola:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="234"/>
+        <location filename="../OptionsPopup.qml" line="237"/>
         <source>Configure wireless LAN</source>
         <translation>Kablosuz LAN Ayarla</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="248"/>
+        <location filename="../OptionsPopup.qml" line="251"/>
         <source>SSID:</source>
         <translation>SSID:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="299"/>
+        <location filename="../OptionsPopup.qml" line="302"/>
         <source>Show password</source>
         <translation>Parolayı göster</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="310"/>
+        <location filename="../OptionsPopup.qml" line="313"/>
         <source>Hidden SSID</source>
         <translation>Gizli SSID</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="321"/>
+        <location filename="../OptionsPopup.qml" line="324"/>
         <source>Wireless LAN country:</source>
         <translation>Kablosuz LAN ülkesi:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="339"/>
+        <location filename="../OptionsPopup.qml" line="342"/>
         <source>Set locale settings</source>
         <translation>Yerel ayarlar</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="343"/>
+        <location filename="../OptionsPopup.qml" line="346"/>
         <source>Time zone:</source>
         <translation>Zaman dilimi:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="362"/>
+        <location filename="../OptionsPopup.qml" line="365"/>
         <source>Keyboard layout:</source>
         <translation>KLavye düzeni:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="381"/>
+        <location filename="../OptionsPopup.qml" line="384"/>
         <source>Set Disk Encryption (Cryptsetup)</source>
         <translation>Disk Şifrelemesini Ayarla (Cryptsetup)</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="391"/>
+        <location filename="../OptionsPopup.qml" line="394"/>
         <source>Disk Password:</source>
         <translation>Disk Parolası:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="432"/>
+        <location filename="../OptionsPopup.qml" line="435"/>
         <source>Write sdcard&apos;s image to eMMC on first boot</source>
         <translation>SD kartın imajını ilk açılışta eMMC&apos;ye yaz</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="457"/>
+        <location filename="../OptionsPopup.qml" line="460"/>
         <source>Enable SSH</source>
         <translation>SSH Etkinleştir</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="473"/>
+        <location filename="../OptionsPopup.qml" line="476"/>
         <source>Use password authentication</source>
         <translation>Parola doğrulamasını kullan</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="484"/>
+        <location filename="../OptionsPopup.qml" line="487"/>
         <source>Allow public-key authentication only</source>
         <translation>Sadece açık anahtar doğrulamasına izin ver</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="495"/>
+        <location filename="../OptionsPopup.qml" line="498"/>
         <source>Set authorized_keys for &apos;%1&apos;:</source>
         <translation>&apos;%1&apos; için authorized_keys ayarla:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="539"/>
+        <location filename="../OptionsPopup.qml" line="542"/>
         <source>Delete Key</source>
         <translation>Anahtarı Sil</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="558"/>
+        <location filename="../OptionsPopup.qml" line="561"/>
         <source>RUN SSH-KEYGEN</source>
         <translation>SSH-KEYGEN ÇALIŞTIR</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="568"/>
+        <location filename="../OptionsPopup.qml" line="571"/>
         <source>Add SSH Key</source>
         <translation>SSH Anahtarı Ekle</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="584"/>
+        <location filename="../OptionsPopup.qml" line="587"/>
         <source>Enable VNC</source>
         <translation>VNC Etkinleştir</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="590"/>
+        <location filename="../OptionsPopup.qml" line="593"/>
         <source>VNC Password is required!</source>
         <translation>VNC Parolası gerekli!</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="599"/>
+        <location filename="../OptionsPopup.qml" line="602"/>
         <source>VNC Password:</source>
         <translation>VNC Parolası:</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="618"/>
+        <location filename="../OptionsPopup.qml" line="621"/>
         <source>Gadgets</source>
         <translation>Donanım Modülleri</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="624"/>
+        <location filename="../OptionsPopup.qml" line="627"/>
         <source>Enable Storage Gadget</source>
         <translation>Depolama Modülünü Etkinleştir</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="630"/>
+        <location filename="../OptionsPopup.qml" line="633"/>
         <source>Enable Ethernet Gadget</source>
         <translation>Ethernet Modülünü Etkinleştir</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="636"/>
+        <location filename="../OptionsPopup.qml" line="639"/>
         <source>Enable Serial Gadgets</source>
         <translation>Seri Port Modüllerini Etkinleştir</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="661"/>
+        <location filename="../OptionsPopup.qml" line="664"/>
         <source>Play sound when finished</source>
         <translation>Bittiğinde ses çal</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="665"/>
+        <location filename="../OptionsPopup.qml" line="668"/>
         <source>Eject media when finished</source>
         <translation>Bittiğinde medyayı çıkar</translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="684"/>
+        <location filename="../OptionsPopup.qml" line="687"/>
         <source>Serial Port </source>
         <translation>Seri Port </translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="716"/>
+        <location filename="../OptionsPopup.qml" line="719"/>
         <source>Ethernet </source>
         <translation>Ethernet </translation>
     </message>
     <message>
-        <location filename="../OptionsPopup.qml" line="760"/>
+        <location filename="../OptionsPopup.qml" line="774"/>
         <source>SAVE</source>
         <translation>KAYDET</translation>
     </message>
@@ -990,24 +1022,24 @@
 <context>
     <name>main</name>
     <message>
-        <location filename="../main.qml" line="1550"/>
+        <location filename="../main.qml" line="1616"/>
         <source>Writing... %1%</source>
         <translation>Yazılıyor... %1%</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1548"/>
+        <location filename="../main.qml" line="1614"/>
         <source>Preparing image... %1%</source>
         <translation>İmaj hazırlanıyor... %1%</translation>
     </message>
     <message>
         <location filename="../main.qml" line="1212"/>
-        <location filename="../main.qml" line="2202"/>
+        <location filename="../main.qml" line="2272"/>
         <source>DFU Mode (eMMC)</source>
         <translation>DFU Modu (eMMC)</translation>
     </message>
     <message>
         <location filename="../main.qml" line="1114"/>
-        <location filename="../main.qml" line="2191"/>
+        <location filename="../main.qml" line="2261"/>
         <source>Network Boot</source>
         <translation>Network Boot</translation>
     </message>
@@ -1034,7 +1066,7 @@
     </message>
     <message>
         <location filename="../main.qml" line="171"/>
-        <location filename="../main.qml" line="2038"/>
+        <location filename="../main.qml" line="2108"/>
         <source>CHOOSE OS</source>
         <translation>İŞLETİM SİSTEMİ SEÇİN</translation>
     </message>
@@ -1061,7 +1093,7 @@
     </message>
     <message>
         <location filename="../main.qml" line="208"/>
-        <location filename="../main.qml" line="1692"/>
+        <location filename="../main.qml" line="1758"/>
         <source>CHOOSE STORAGE</source>
         <translation>HEDEF SEÇİN</translation>
     </message>
@@ -1093,8 +1125,8 @@
     </message>
     <message>
         <location filename="../main.qml" line="270"/>
-        <location filename="../main.qml" line="1539"/>
-        <location filename="../main.qml" line="1558"/>
+        <location filename="../main.qml" line="1605"/>
+        <location filename="../main.qml" line="1624"/>
         <source>Cancelling...</source>
         <translation>İptal ediliyor...</translation>
     </message>
@@ -1105,8 +1137,8 @@
     </message>
     <message>
         <location filename="../main.qml" line="285"/>
-        <location filename="../main.qml" line="1581"/>
-        <location filename="../main.qml" line="1725"/>
+        <location filename="../main.qml" line="1647"/>
+        <location filename="../main.qml" line="1795"/>
         <source>Finalizing...</source>
         <translation>Bitiriliyor...</translation>
     </message>
@@ -1208,6 +1240,11 @@
         <translation>SİSTEM</translation>
     </message>
     <message>
+        <location filename="../main.qml" line="1399"/>
+        <source>The image was written to the eMMC. The board now writes the bootloader to its eMMC boot partition, which Imager cannot confirm.&lt;br&gt;&lt;br&gt;Power off the board and set the boot mode switches to eMMC Boot as shown in the image. If it does not start, check the serial console for ERROR lines.</source>
+        <translation>İmaj eMMC&apos;ye yazıldı. Önyükleyiciyi eMMC&apos;nin boot bölümüne kart yazıyor; Imager bu adımı doğrulayamıyor.&lt;br&gt;&lt;br&gt;Kartı kapatın ve önyükleme modu anahtarlarını görselde gösterildiği gibi eMMC Önyüklemesine ayarlayın. Kart açılmazsa seri konsoldaki ERROR satırlarına bakın.</translation>
+    </message>
+    <message>
         <location filename="../main.qml" line="1414"/>
         <source>Are you sure you want to quit?</source>
         <translation>Çıkmak istediğine emin misin?</translation>
@@ -1238,73 +1275,99 @@
         <translation>İmager&apos;ın daha yeni bir sürümü var. &lt;br&gt; İndirmek için web sitesini ziyaret etmek ister misiniz?</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1545"/>
+        <location filename="../main.qml" line="1509"/>
+        <source>OS Customization</source>
+        <translation>İşletim Sistemi Özelleştirme</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="1510"/>
+        <source>This image does not use the customization settings. It will be written without customization.</source>
+        <translation>Bu imaj özelleştirme ayarlarını kullanmıyor. Özelleştirme olmadan yazılacak.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="1532"/>
+        <source>Checking the image...</source>
+        <translation>İmaj denetleniyor...</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="1560"/>
+        <source>The image&apos;s boot partition cannot be read (%1). It is not written with a different bootloader.</source>
+        <translation>İmajın boot bölümü okunamıyor (%1). Farklı bir önyükleyici ile yazılmayacak.</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="1557"/>
+        <source>This image cannot be customized: %1&lt;br&gt;&lt;br&gt;Do you want to write it without customization?</source>
+        <translation>Bu imaj özelleştirilemiyor: %1&lt;br&gt;&lt;br&gt;İmajı özelleştirme olmadan yazmak istiyor musunuz?</translation>
+    </message>
+    <message>
+        <location filename="../main.qml" line="1611"/>
         <source>Downloading... %1%</source>
         <translation>İndiriliyor... %1%</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1584"/>
+        <location filename="../main.qml" line="1650"/>
         <source>Verifying... %1%</source>
         <translation>Doğrulanıyor... %1%</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1595"/>
+        <location filename="../main.qml" line="1661"/>
         <source>Preparing to write... (%1)</source>
         <translation>Yazmaya hazırlanıyor... (%1)</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1640"/>
+        <location filename="../main.qml" line="1519"/>
+        <location filename="../main.qml" line="1706"/>
         <source>Error</source>
         <translation>Hata</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1648"/>
+        <location filename="../main.qml" line="1714"/>
         <source>Write Successful</source>
         <translation>Yazma Başarılı</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1649"/>
-        <location filename="../imagewriter.cpp" line="750"/>
+        <location filename="../main.qml" line="1715"/>
+        <location filename="../imagewriter.cpp" line="768"/>
         <source>Erase</source>
         <translation>Sil</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1650"/>
+        <location filename="../main.qml" line="1716"/>
         <source>&lt;b&gt;%1&lt;/b&gt; has been erased&lt;br&gt;&lt;br&gt;You can now remove the SD card from the reader</source>
         <translation>&lt;b&gt;%1&lt;/b&gt; silindi &lt;br&gt;&lt;br&gt; Artık SD kartı okuyucudan çıkarabilirsiniz</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1679"/>
+        <location filename="../main.qml" line="1745"/>
         <source>&lt;b&gt;%1&lt;/b&gt; has been written to &lt;b&gt;%2&lt;/b&gt;&lt;br&gt;&lt;br&gt;You can now remove the SD card from the reader</source>
         <translation>&lt;b&gt;%1&lt;/b&gt; &lt;b&gt;%2&lt;/b&gt;&lt;br&gt;&lt;br&gt; üzerine yazıldı. Artık SD kartı okuyucudan çıkarabilirsiniz</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1859"/>
+        <location filename="../main.qml" line="1929"/>
         <source>Error parsing os_list.json</source>
         <translation>os_list.json ayrıştırma hatası</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="751"/>
+        <location filename="../imagewriter.cpp" line="769"/>
         <source>Format card as FAT32</source>
         <translation>Kartı FAT32 olarak biçimlendir</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="757"/>
+        <location filename="../imagewriter.cpp" line="775"/>
         <source>Use custom</source>
         <translation>Özel imaj kullan</translation>
     </message>
     <message>
-        <location filename="../imagewriter.cpp" line="758"/>
+        <location filename="../imagewriter.cpp" line="776"/>
         <source>Select a custom .img from your computer</source>
         <translation>Bilgisayarınızdan özel bir .img seçin</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2112"/>
+        <location filename="../main.qml" line="2182"/>
         <source>Connect an USB stick containing images first.&lt;br&gt;The images must be located in the root folder of the USB stick.</source>
         <translation>Önce imajlar içeren bir USB bellek bağlayın.&lt;br&gt; İmajlar USB belleğin kök klasöründe bulunmalıdır.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="2228"/>
+        <location filename="../main.qml" line="2298"/>
         <source>SD card is write protected.&lt;br&gt;Push the lock switch on the left side of the card upwards, and try again.</source>
         <translation>SD kart yazma korumalı. &lt;br&gt; Kartın sol tarafındaki kilit anahtarını yukarı itin ve tekrar deneyin.</translation>
     </message>
@@ -1326,12 +1389,7 @@
         <translation>Önyükleme modu anahtarlarını görselde gösterildiği gibi DFU Önyükleme için yapılandırın.</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1399"/>
-        <source>DFU programming completed successfully!&lt;br&gt;&lt;br&gt;After powering off the card, set the boot mode switches to eMMC Boot as shown in the image. Upon restoring power, the system will boot automatically.</source>
-        <translation>DFU programlama başarıyla tamamlandı!&lt;br&gt;&lt;br&gt;Kartı kapattıktan sonra, önyükleme modu anahtarlarını görselde gösterildiği gibi eMMC Önyüklemesine ayarlayın. Güç yeniden verildiğinde sistem otomatik olarak başlayacaktır.</translation>
-    </message>
-    <message>
-        <location filename="../main.qml" line="1674"/>
+        <location filename="../main.qml" line="1740"/>
         <source>&lt;b&gt;%1&lt;/b&gt; has been written to &lt;b&gt;%2&lt;/b&gt;&lt;br&gt;&lt;br&gt;You can now remove the SD card from the reader. With the board powered off, insert the SD card and set the boot mode switches to SD Boot as shown in the image. Upon restoring power, the system will boot from the SD card.</source>
         <translation>&lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; üzerine yazıldı&lt;br&gt;&lt;br&gt;SD kartı okuyucudan çıkarabilirsiniz. Kart kapalıyken SD kartı takın ve önyükleme modu anahtarlarını görselde gösterildiği gibi SD Önyüklemesine ayarlayın. Güç yeniden verildiğinde sistem SD karttan başlayacaktır.</translation>
     </message>
@@ -1342,7 +1400,7 @@
     </message>
     <message>
         <location filename="../main.qml" line="1446"/>
-        <location filename="../main.qml" line="2215"/>
+        <location filename="../main.qml" line="2285"/>
         <source>Starting DFU operation...</source>
         <translation>DFU işlemi başlatılıyor...</translation>
     </message>
@@ -1352,17 +1410,17 @@
         <translation>İmaj, DFU aracılığıyla cihaza gönderilecek.&lt;br&gt;Devam etmek istediğinizden emin misiniz?</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1561"/>
+        <location filename="../main.qml" line="1627"/>
         <source>Sending... %1%</source>
         <translation>Gönderiliyor... %1%</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1616"/>
+        <location filename="../main.qml" line="1682"/>
         <source>Waiting for authentication to access USB device...</source>
         <translation>USB cihaza erişim için kimlik doğrulama bekleniyor...</translation>
     </message>
     <message>
-        <location filename="../main.qml" line="1668"/>
+        <location filename="../main.qml" line="1734"/>
         <source>&lt;b&gt;%1&lt;/b&gt; has been written to &lt;b&gt;%2&lt;/b&gt;&lt;br&gt;&lt;br&gt;The process is complete. You can connect to the board via the serial port.</source>
         <translation>&lt;b&gt;%1&lt;/b&gt;, &lt;b&gt;%2&lt;/b&gt; üzerine yazıldı.&lt;br&gt;&lt;br&gt;İşlem tamamlandı. Karta seri port üzerinden bağlanabilirsiniz.</translation>
     </message>
