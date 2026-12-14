@@ -10,7 +10,7 @@ set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Which macOS architectur
 project(t3-gem-imager LANGUAGES CXX C)
 set(IMAGER_VERSION_MAJOR 1)
 set(IMAGER_VERSION_MINOR 2)
-set(IMAGER_VERSION_PATCH 0)
+set(IMAGER_VERSION_PATCH 1)
 set(IMAGER_VERSION_STR "${IMAGER_VERSION_MAJOR}.${IMAGER_VERSION_MINOR}.${IMAGER_VERSION_PATCH}" CACHE STRING "Version string for t3-gem-imager")
 set(IMAGER_VERSION_CSV "${IMAGER_VERSION_MAJOR},${IMAGER_VERSION_MINOR},${IMAGER_VERSION_PATCH},0")
 add_definitions(-DIMAGER_VERSION_STR="${IMAGER_VERSION_STR}")
@@ -209,7 +209,7 @@ set(CURL_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/dependencies/curl-8.11.0/include
 # Adding headers explicity so they are displayed in Qt Creator
 set(HEADERS config.h imagewriter.h networkaccessmanagerfactory.h nan.h drivelistitem.h drivelistmodel.h drivelistmodelpollthread.h driveformatthread.h powersaveblocker.h cli.h crashlog.h
     devicewrapper.h devicewrapperblockcacheentry.h devicewrapperpartition.h devicewrapperstructs.h devicewrapperfatpartition.h wlancredentials.h
-    downloadthread.h downloadextractthread.h localfileextractthread.h downloadstatstelemetry.h dfuthread.h dfudriver.h dependencies/mountutils/src/mountutils.hpp 
+    downloadthread.h downloadextractthread.h localfileextractthread.h downloadstatstelemetry.h dfuthread.h dfudriver.h dependencies/mountutils/src/mountutils.hpp
     dependencies/crypt/sha256crypt.h dependencies/crypt/des.h dependencies/crypt/sha512crypt.h dependencies/crypt/shacrypt.h
     dependencies/qtxmodem/crc16-xmodem.h dependencies/qtxmodem/transfer.h)
 
@@ -458,7 +458,7 @@ if (WIN32)
             "${CMAKE_SOURCE_DIR}/../license.txt" "${CMAKE_SOURCE_DIR}/windows/t3-gem-imager-cli.cmd"
             "${CMAKE_SOURCE_DIR}/windows/remove-dfu-driver.ps1"
             "${CMAKE_BINARY_DIR}/deploy")
-    
+
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/windows/t3-gem-imager.nsi.in"
         "${CMAKE_CURRENT_BINARY_DIR}/t3-gem-imager.nsi"
