@@ -101,6 +101,7 @@ During installation, choose Qt 6.7, CMake and Qt Creator.
 - Download source .zip from github and extract it to a folder on disk
 - Start Qt Creator and open src/CMakeLists.txt
 - Use Qt Creator to set the Qt6_ROOT CMake variable to your Qt6 installation path, eg `/opt/Qt6/6.7.2/gcc_64`
+- The first configure builds a universal OpenSSL 3 (`src/mac/build-openssl.sh`) into the build folder, which takes a few minutes. Qt and curl use it instead of SecureTransport, which cannot do TLS 1.3. To reuse one OpenSSL across build folders, run `src/mac/build-openssl.sh ~/openssl-universal` once and set the IMAGER_OPENSSL_ROOT CMake variable to that path
 - Menu "Build" -> "Build all"
 - Result will be in build_t3-gem-imager_someversion
 - For distribution to others:

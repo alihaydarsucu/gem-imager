@@ -10,7 +10,7 @@ set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Which macOS architectur
 project(t3-gem-imager LANGUAGES CXX C)
 set(IMAGER_VERSION_MAJOR 1)
 set(IMAGER_VERSION_MINOR 2)
-set(IMAGER_VERSION_PATCH 0)
+set(IMAGER_VERSION_PATCH 1)
 set(IMAGER_VERSION_STR "${IMAGER_VERSION_MAJOR}.${IMAGER_VERSION_MINOR}.${IMAGER_VERSION_PATCH}" CACHE STRING "Version string for t3-gem-imager")
 set(IMAGER_VERSION_CSV "${IMAGER_VERSION_MAJOR},${IMAGER_VERSION_MINOR},${IMAGER_VERSION_PATCH},0")
 add_definitions(-DIMAGER_VERSION_STR="${IMAGER_VERSION_STR}")
@@ -154,13 +154,41 @@ set(CURL_USE_LIBSSH2 OFF)
 set(CURL_ENABLE_EXPORT_TARGET OFF CACHE BOOL "" FORCE)
 set(CURL_DISABLE_INSTALL ON)
 if (APPLE)
-    # TODO: SecureTransport is a deprecated API in macOS, supporting
-    #       only up to TLS v1.2. cURL has not implemented the replacement,
-    #       Network.framework, and so we will need to select an alternative.
-    #       Best recommendation: Libressl, as used by Apple in the curl binary
-    #       on macOS.
-    set(CURL_USE_SECTRANSP ON)
-    set(CURL_DEFAULT_SSL_BACKEND "secure-transport")
+    # SecureTransport stops at TLS 1.2, so both Qt (image list, icons) and
+    # curl (image downloads) failed the handshake with -9836 against servers
+    # that only accept TLS 1.3. Use a universal OpenSSL 3 instead: curl links
+    # it directly, and once macdeployqt has copied libssl/libcrypto into
+    # Contents/Frameworks, Qt's OpenSSL TLS plugin finds them there and
+    # becomes the default backend ahead of SecureTransport.
+    set(IMAGER_OPENSSL_ROOT "" CACHE PATH
+        "Universal OpenSSL 3 prefix from mac/build-openssl.sh. Empty: build it into the build directory.")
+    if (IMAGER_OPENSSL_ROOT)
+        set(_imager_openssl_root "${IMAGER_OPENSSL_ROOT}")
+    else()
+        set(_imager_openssl_root "${CMAKE_BINARY_DIR}/openssl-universal")
+        if (NOT EXISTS "${_imager_openssl_root}/lib/libssl.3.dylib")
+            message(STATUS "Building universal OpenSSL (one-off, takes a few minutes)")
+            execute_process(
+                COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/mac/build-openssl.sh" "${_imager_openssl_root}"
+                RESULT_VARIABLE _imager_openssl_result)
+            if (NOT _imager_openssl_result EQUAL 0)
+                message(FATAL_ERROR "mac/build-openssl.sh failed")
+            endif()
+        endif()
+    endif()
+    if (NOT EXISTS "${_imager_openssl_root}/lib/libssl.3.dylib")
+        message(FATAL_ERROR "No OpenSSL in ${_imager_openssl_root} - run src/mac/build-openssl.sh <prefix>")
+    endif()
+    set(OPENSSL_ROOT_DIR "${_imager_openssl_root}")
+    set(OPENSSL_USE_STATIC_LIBS FALSE)
+    find_package(OpenSSL 3 REQUIRED)
+
+    set(CURL_USE_SECTRANSP OFF)
+    set(CURL_USE_OPENSSL ON)
+    set(CURL_DEFAULT_SSL_BACKEND "openssl")
+    # OpenSSL has no access to the keychain; Apple keeps this bundle of the
+    # system roots current. (Qt's OpenSSL backend reads the keychain itself.)
+    set(CURL_CA_BUNDLE "/etc/ssl/cert.pem")
     set(USE_APPLE_IDN ON)
 else()
     if (WIN32)
@@ -181,7 +209,7 @@ set(CURL_INCLUDE_DIRS ${CMAKE_CURRENT_LIST_DIR}/dependencies/curl-8.11.0/include
 # Adding headers explicity so they are displayed in Qt Creator
 set(HEADERS config.h imagewriter.h networkaccessmanagerfactory.h nan.h drivelistitem.h drivelistmodel.h drivelistmodelpollthread.h driveformatthread.h powersaveblocker.h cli.h crashlog.h
     devicewrapper.h devicewrapperblockcacheentry.h devicewrapperpartition.h devicewrapperstructs.h devicewrapperfatpartition.h wlancredentials.h
-    downloadthread.h downloadextractthread.h localfileextractthread.h downloadstatstelemetry.h dfuthread.h dfudriver.h dependencies/mountutils/src/mountutils.hpp 
+    downloadthread.h downloadextractthread.h localfileextractthread.h downloadstatstelemetry.h dfuthread.h dfudriver.h dependencies/mountutils/src/mountutils.hpp
     dependencies/crypt/sha256crypt.h dependencies/crypt/des.h dependencies/crypt/sha512crypt.h dependencies/crypt/shacrypt.h
     dependencies/qtxmodem/crc16-xmodem.h dependencies/qtxmodem/transfer.h)
 
@@ -264,6 +292,24 @@ set(SOURCES ${PLATFORM_SOURCES} "main.cpp" "imagewriter.cpp" "networkaccessmanag
     "dependencies/crypt/sha256crypt.c" "dependencies/crypt/des.cpp" "dependencies/crypt/sha512crypt.c" "cli.cpp" "crashlog.cpp"
     "dependencies/qtxmodem/crc16-xmodem.cpp" "dependencies/qtxmodem/transfer.cpp")
 
+if (APPLE)
+    # Qt 6.7's FindWrapOpenGL links the legacy AGL framework, and falls back
+    # to a bare "-framework AGL" when it is not in the SDK. Newer Xcode SDKs
+    # no longer ship AGL, so the link fails with "framework 'AGL' not found".
+    # find_library() still finds the host's /System/Library copy, so check
+    # the SDK the linker uses. Qt skips its own search when WrapOpenGL_AGL is
+    # set; nothing uses AGL, so OpenGL stands in for it.
+    if (IS_DIRECTORY "${CMAKE_OSX_SYSROOT}")
+        set(_imager_sdk "${CMAKE_OSX_SYSROOT}")
+    else()
+        execute_process(COMMAND xcrun --sdk macosx --show-sdk-path
+            OUTPUT_VARIABLE _imager_sdk OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    endif()
+    if (_imager_sdk AND NOT EXISTS "${_imager_sdk}/System/Library/Frameworks/AGL.framework")
+        message(STATUS "SDK has no AGL framework; linking OpenGL in its place")
+        set(WrapOpenGL_AGL "-framework OpenGL" CACHE STRING "Stand-in for the AGL framework Qt links" FORCE)
+    endif()
+endif()
 find_package(Qt6 6.7 QUIET COMPONENTS Core Quick LinguistTools Svg OPTIONAL_COMPONENTS Widgets DBus WinExtras SerialPort)
 if (Qt6_FOUND)
     set(QT Qt6)
@@ -412,7 +458,7 @@ if (WIN32)
             "${CMAKE_SOURCE_DIR}/../license.txt" "${CMAKE_SOURCE_DIR}/windows/t3-gem-imager-cli.cmd"
             "${CMAKE_SOURCE_DIR}/windows/remove-dfu-driver.ps1"
             "${CMAKE_BINARY_DIR}/deploy")
-    
+
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/windows/t3-gem-imager.nsi.in"
         "${CMAKE_CURRENT_BINARY_DIR}/t3-gem-imager.nsi"

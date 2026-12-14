@@ -4,7 +4,7 @@ project:
   name: org.t3gemstone.t3-gem-imager
   # Overwritten in CI with the version from src/CMakeLists.txt; update it here
   # only for local appimagecraft builds.
-  version: 1.2.0
+  version: 1.2.1
 
 build:
   cmake:
