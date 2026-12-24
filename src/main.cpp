@@ -21,7 +21,9 @@
 #include <QTranslator>
 #include <QLocale>
 #include <QScreen>
+#include <QSaveFile>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QSslSocket>
 #include <QFont>
 #include <QFontDatabase>
@@ -130,6 +132,57 @@ bool handleDri()
 }
 #endif
 
+#ifdef Q_OS_LINUX
+/* An AppImage is not installed, so the desktop finds no .desktop file for our
+   app id and shows a generic icon. Register one for the current user. */
+static void registerAppImageDesktopEntry()
+{
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    /* As root (sudo -E) this would leave root-owned files in the user's home */
+    if (appImage.isEmpty() || ::geteuid() == 0)
+        return;
+
+    const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QString entryName = "applications/org.t3gemstone.t3-gem-imager.desktop";
+    const QString entryPath = dataDir + "/" + entryName;
+    const QString iconDir = dataDir + "/icons/hicolor/256x256/apps";
+    const QString iconPath = iconDir + "/t3-gem-imager.png";
+
+    /* Desktop Entry Specification: escaping of string values */
+    auto escaped = [](QString value) { return value.replace("\\", "\\\\"); };
+    const QString tryExec = "TryExec=" + escaped(appImage) + "\n";
+
+    const QString existing = QStandardPaths::locate(QStandardPaths::GenericDataLocation, entryName);
+    if (!existing.isEmpty())
+    {
+        /* Installed system-wide, for example from the .deb package */
+        if (existing != entryPath)
+            return;
+        /* Only replace our entry if the AppImage was moved or updated */
+        QFile f(existing);
+        if (!f.open(QIODevice::ReadOnly) || QString::fromUtf8(f.readAll()).contains(tryExec))
+            return;
+    }
+
+    /* Exec has its own quoting on top of the string escaping */
+    QString exec = appImage;
+    for (const char *c : {"\\", "\"", "`", "$"})
+        exec.replace(c, QString("\\") + c);
+    exec.replace("%", "%%");
+
+    QDir().mkpath(iconDir);
+    QDir().mkpath(QFileInfo(entryPath).path());
+    QFile::remove(iconPath); /* QFile::copy() does not overwrite */
+    QFile::copy(QCoreApplication::applicationDirPath() + "/../share/icons/hicolor/256x256/apps/t3-gem-imager.png", iconPath);
+
+    QSaveFile f(entryPath);
+    const QString entry = "[Desktop Entry]\nType=Application\nName=T3 Gemstone Imager\nIcon=" + escaped(iconPath)
+        + "\n" + tryExec + "Exec=\"" + escaped(exec) + "\" %F\nNoDisplay=true\n";
+    if (!f.open(QIODevice::WriteOnly) || f.write(entry.toUtf8()) < 0 || !f.commit())
+        qWarning() << "Cannot register the desktop entry" << entryPath << f.errorString();
+}
+#endif
+
 int main(int argc, char *argv[])
 {
     for (int i = 1; i < argc; i++)
@@ -225,6 +278,9 @@ int main(int argc, char *argv[])
        in the .desktop file named after the app id, which otherwise is the
        executable name and matches none, so a generic icon was shown. */
     app.setDesktopFileName("org.t3gemstone.t3-gem-imager");
+#ifdef Q_OS_LINUX
+    registerAppImageDesktopEntry();
+#endif
     /* The macOS build ships OpenSSL in the bundle; if Qt cannot load it, it
        falls back to SecureTransport, which cannot do TLS 1.3 */
     qDebug() << "TLS backend:" << QSslSocket::activeBackend() << QSslSocket::sslLibraryVersionString();
